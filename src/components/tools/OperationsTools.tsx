@@ -15,7 +15,15 @@ import {
   todayJalali,
   toFaDigits,
 } from '../../utils/persian';
-import { CopyButton, FieldLabel, InputBox, OutputBox, SelectBox, ToolCard } from '../ToolCard';
+import {
+  CopyButton,
+  FieldLabel,
+  InputBox,
+  OutputBox,
+  SegmentedToggle,
+  SelectBox,
+  ToolCard,
+} from '../ToolCard';
 import { EditableTableKey } from '../EditableTableModal';
 
 interface CommonProps {
@@ -26,6 +34,7 @@ interface CommonProps {
   onOpenTable: (key: EditableTableKey) => void;
   canSee: (id: string) => boolean;
   visibleIds: Set<string>;
+  onBack?: () => void;
   onSendWeightToShip?: (kgStr: string) => void;
   transferShipWeight?: { value: string; nonce: number } | null;
 }
@@ -38,10 +47,10 @@ export const OperationsTools: React.FC<CommonProps> = ({
   onOpenTable,
   canSee,
   visibleIds,
+  onBack,
   onSendWeightToShip,
   transferShipWeight,
 }) => {
-  // 1. ship
   const [shipWeight, setShipWeight] = useState('');
   const [shipL, setShipL] = useState('');
   const [shipW, setShipW] = useState('');
@@ -54,28 +63,23 @@ export const OperationsTools: React.FC<CommonProps> = ({
     }
   }, [transferShipWeight]);
 
-  // 2. weight
   const [qtys, setQtys] = useState<Record<string, number>>({});
 
-  // 3. leather
   const [lProdId, setLProdId] = useState(settings.leatherCons[0]?.id || 'bag');
   const [lQty, setLQty] = useState('1');
   const [lUnit, setLUnit] = useState<'sqft' | 'sqm'>('sqft');
   const [lPrice, setLPrice] = useState('');
   const [lWaste, setLWaste] = useState('20');
 
-  // 4. eta
   const [etaDate, setEtaDate] = useState(todayJalali());
   const [etaPrep, setEtaPrep] = useState('2');
   const [etaSvc, setEtaSvc] = useState<'post' | 'tipax' | 'courier'>('post');
   const [etaCity, setEtaCity] = useState<'tehran' | 'near' | 'far'>('near');
 
-  // 5. care
   const [careName, setCareName] = useState('');
   const [careDate, setCareDate] = useState(todayJalali());
   const [careProd, setCareProd] = useState<'کفش' | 'کیف' | 'کت و پالتو' | 'کمربند و دستکش'>('کفش');
 
-  // 6. pdf postal receipt
   const [rcSender, setRcSender] = useState('فروشگاه امپراطور چرم');
   const [rcSenderPhone, setRcSenderPhone] = useState('');
   const [rcRecName, setRcRecName] = useState('');
@@ -87,7 +91,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
   const [rcPay, setRcPay] = useState('پرداخت شده');
   const [rcPrintMode, setRcPrintMode] = useState<'a4' | '10x15'>('a4');
 
-  // --- Ship computation ---
+  // Ship computation
   const wActual = parseNum(shipWeight);
   const sL = parseNum(shipL);
   const sW = parseNum(shipW);
@@ -109,7 +113,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
       ? tiers.find((t) => effWeight <= t.maxKg) || tiers[tiers.length - 1]
       : null;
 
-  // --- Weight computation ---
+  // Weight computation
   let totalGrams = 0;
   let totalItemsCount = 0;
   settings.weightTbl.forEach((item) => {
@@ -132,7 +136,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
       ? 'جعبه بزرگ (سایز ۶ پستی: حدود ۴۰×۳۰×۲۰ cm)'
       : 'کارتن حجیم لباس / چندبسته (حدود ۵۵×۴۰×۲۵ cm)';
 
-  // --- Leather computation ---
+  // Leather computation
   const lItem = settings.leatherCons.find((x) => x.id === lProdId) || settings.leatherCons[0];
   const lQ = parseNum(lQty);
   const lP = parseNum(lPrice);
@@ -143,7 +147,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
   const grossArea = lReady ? netArea * wasteFactor : NaN;
   const totalMatCost = lReady && Number.isFinite(lP) && lP > 0 ? grossArea * lP : NaN;
 
-  // --- ETA computation ---
+  // ETA computation
   const etaStart = parseJalali(etaDate);
   const prepDays = parseNum(etaPrep);
   const etaReady = etaStart !== null && Number.isFinite(prepDays) && prepDays >= 0;
@@ -169,7 +173,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
     etaMaxStr = jalaliNice(d2);
   }
 
-  // --- Care computation ---
+  // Care computation
   const careStart = parseJalali(careDate);
   const careRangeMonths: Record<typeof careProd, [number, number]> = {
     کفش: [2, 3],
@@ -203,16 +207,17 @@ export const OperationsTools: React.FC<CommonProps> = ({
     onUpdate({ careList: [nextItem, ...settings.careList] });
   };
 
-  // Show only matching tools cleanly
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {visibleIds.has('ship') && canSee('ship') && (
         <ToolCard
           id="ship"
           title="هزینه‌ی ارسال"
           icon="🚚"
+          skin="cream"
           isFav={isFav('ship')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('shipTbl')}
           editLabel="تنظیم تعرفه"
           onClear={() => {
@@ -235,8 +240,9 @@ export const OperationsTools: React.FC<CommonProps> = ({
               </SelectBox>
             </div>
             <div>
-              <FieldLabel>وزن بسته (kg)</FieldLabel>
+              <FieldLabel>وزن بسته</FieldLabel>
               <InputBox
+                unit="kg"
                 value={shipWeight}
                 onChange={(e) => setShipWeight(e.target.value)}
                 placeholder="مثلاً ۱٫۵"
@@ -261,48 +267,55 @@ export const OperationsTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {tiers.length === 0 ? (
-              <div className="space-y-2">
-                <p className="text-amber-800 font-medium">
-                  تعرفه‌ای برای این سرویس ثبت نشده است. تعرفه را وارد کنید.
+              <div className="space-y-2.5">
+                <p className="text-[#5B3510] dark:text-[#F0C87D] font-semibold">
+                  تعرفه‌ای برای این سرویس ثبت نشده است. تعرفه واقعی خود را وارد کنید.
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenTable('shipTbl')}
-                  className="min-h-[38px] px-3 text-xs font-medium bg-[#7C3F1D] text-white rounded-lg"
+                  className="min-h-[40px] px-3.5 text-xs font-bold gold-cta rounded-xl"
                 >
                   ورود جدول تعرفه ارسال
                 </button>
               </div>
             ) : !Number.isFinite(effWeight) ? (
-              <p className="text-[#78716C]">وزن یا ابعاد بسته را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                وزن یا ابعاد بسته را وارد کنید.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#78716C]">وزن حجمی (طول×عرض×ارتفاع ÷ ۵۰۰۰):</span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">
+                    وزن حجمی (طول×عرض×ارتفاع ÷ ۵۰۰۰):
+                  </span>
                   <span>{fmtDecimal(volWeight, 2)} kg</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">وزن مؤثر:</span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">وزن مؤثر:</span>
                   <span className="font-semibold">{fmtDecimal(effWeight, 2)} kg</span>
                 </div>
                 {matchedTier && (
-                  <div className="flex justify-between pt-1.5 border-t border-[#E7E2DA]">
-                    <span className="font-medium">هزینه ارسال از تعرفه (تا {fmtDecimal(matchedTier.maxKg, 1)} kg):</span>
-                    <span className="font-bold text-[#5C2D12]">{fmt(matchedTier.price)} تومان</span>
+                  <div className="flex justify-between pt-1.5 border-t border-[#E6D8C5] dark:border-[#3E2A1D]">
+                    <span className="font-medium">
+                      هزینه ارسال از تعرفه (تا {fmtDecimal(matchedTier.maxKg, 1)} kg):
+                    </span>
+                    <span className="font-extrabold text-[#5C2D12] dark:text-[#F9D896]">
+                      {fmt(matchedTier.price)} تومان
+                    </span>
                   </div>
                 )}
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                matchedTier && Number.isFinite(effWeight)
-                  ? `هزینه ارسال (${shipSvc === 'post' ? 'پست پیشتاز' : shipSvc === 'tipax' ? 'تیپاکس' : 'پیک'}): ${fmt(matchedTier.price)} تومان`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              matchedTier && Number.isFinite(effWeight)
+                ? `هزینه ارسال (${shipSvc === 'post' ? 'پست پیشتاز' : shipSvc === 'tipax' ? 'تیپاکس' : 'پیک'}): ${fmt(matchedTier.price)} تومان`
+                : ''
+            }
+          />
         </ToolCard>
       )}
 
@@ -311,79 +324,83 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="weight"
           title="وزن و جعبه‌ی مناسب"
           icon="📦"
+          skin="cream"
           isFav={isFav('weight')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('weightTbl')}
           onClear={() => setQtys({})}
         >
-              <div className="space-y-2">
-                {settings.weightTbl.map((item) => {
-                  const q = qtys[item.id] || 0;
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 py-1.5 border-b border-[#F1EDE6] dark:border-[#2E2925] last:border-0"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F2EC] block truncate">
-                          {item.name}
-                        </span>
-                        <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">{fmt(item.grams)} گرم</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setQtys({ ...qtys, [item.id]: Math.max(0, q - 1) })}
-                          className="w-9 h-9 rounded-lg border border-[#E7E2DA] dark:border-[#3A332E] bg-[#FAF8F5] dark:bg-[#141210] text-base font-bold"
-                        >
-                          −
-                        </button>
-                        <span className="w-7 text-center text-sm font-semibold tabular-nums">
-                          {toFaDigits(q)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setQtys({ ...qtys, [item.id]: q + 1 })}
-                          className="w-9 h-9 rounded-lg border border-[#E7E2DA] dark:border-[#3A332E] bg-[#FAF8F5] dark:bg-[#141210] text-base font-bold"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <OutputBox>
-                {totalItemsCount === 0 ? (
-                  <p className="text-[#78716C] dark:text-[#A8A29E]">تعداد محصولات سفارش را با + انتخاب کنید.</p>
-                ) : (
-                  <div className="space-y-1.5 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-[#78716C] dark:text-[#A8A29E]">وزن محصولات ({toFaDigits(totalItemsCount)} قلم):</span>
-                      <span>{fmt(totalGrams)} گرم</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-[#5C2D12] dark:text-[#E59866]">
-                      <span>وزن کل با کارتن (~{fmt(cartonGrams)} گرم):</span>
-                      <span>{fmtDecimal(grandKg, 2)} کیلوگرم</span>
-                    </div>
-                    <p className="text-xs text-[#44403C] dark:text-[#C4BDB5] pt-1 border-t border-[#E7E2DA] dark:border-[#2E2925]">
-                      جعبه پیشنهادی: <strong>{boxSuggestion}</strong>
-                    </p>
+          <div className="space-y-2">
+            {settings.weightTbl.map((item) => {
+              const q = qtys[item.id] || 0;
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 py-2 border-b border-[#E6D8C5] dark:border-[#3E2A1D] last:border-0"
+                >
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold block truncate">{item.name}</span>
+                    <span className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
+                      {fmt(item.grams)} گرم
+                    </span>
                   </div>
-                )}
-              </OutputBox>
-              {totalItemsCount > 0 && onSendWeightToShip && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onSendWeightToShip(grandKg.toFixed(2))}
-                    className="min-h-[42px] px-3.5 text-xs font-medium bg-[#7C3F1D] text-white rounded-lg hover:bg-[#5C2D12] inline-flex items-center gap-1.5"
-                  >
-                    <span>انتقال وزن به هزینه‌ی ارسال</span>
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setQtys({ ...qtys, [item.id]: Math.max(0, q - 1) })}
+                      className="w-9 h-9 rounded-xl border border-[#DFCEB8] dark:border-[#493223] bg-[#FFFDF9] dark:bg-[#140C08] text-base font-bold"
+                    >
+                      −
+                    </button>
+                    <span className="w-7 text-center text-sm font-bold tabular-nums">
+                      {toFaDigits(q)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQtys({ ...qtys, [item.id]: q + 1 })}
+                      className="w-9 h-9 rounded-xl border border-[#DFCEB8] dark:border-[#493223] bg-[#FFFDF9] dark:bg-[#140C08] text-base font-bold"
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-              )}
+              );
+            })}
+          </div>
+          <OutputBox>
+            {totalItemsCount === 0 ? (
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                تعداد محصولات سفارش را با + انتخاب کنید.
+              </p>
+            ) : (
+              <div className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">
+                    وزن محصولات ({toFaDigits(totalItemsCount)} قلم):
+                  </span>
+                  <span>{fmt(totalGrams)} گرم</span>
+                </div>
+                <div className="flex justify-between font-extrabold text-[#5C2D12] dark:text-[#F9D896]">
+                  <span>وزن کل با کارتن (~{fmt(cartonGrams)} گرم):</span>
+                  <span>{fmtDecimal(grandKg, 2)} کیلوگرم</span>
+                </div>
+                <p className="text-xs text-[#6E553E] dark:text-[#C7B095] pt-1.5 border-t border-[#E6D8C5] dark:border-[#3E2A1D]">
+                  جعبه پیشنهادی: <strong>{boxSuggestion}</strong>
+                </p>
+              </div>
+            )}
+          </OutputBox>
+          {totalItemsCount > 0 && onSendWeightToShip && (
+            <button
+              type="button"
+              onClick={() => onSendWeightToShip(grandKg.toFixed(2))}
+              className="w-full min-h-[44px] px-4 text-xs sm:text-sm font-bold gold-cta rounded-xl inline-flex items-center justify-center gap-1.5"
+            >
+              <span>انتقال وزن به هزینه‌ی ارسال</span>
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
         </ToolCard>
       )}
 
@@ -392,8 +409,10 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="leather"
           title="مصرف چرم برای سفارش اختصاصی"
           icon="✂️"
+          skin="cream"
           isFav={isFav('leather')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('leatherCons')}
           editLabel="جدول مصرف"
           onClear={() => {
@@ -408,7 +427,8 @@ export const OperationsTools: React.FC<CommonProps> = ({
               <SelectBox value={lProdId} onChange={(e) => setLProdId(e.target.value)}>
                 {settings.leatherCons.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} — {fmtDecimal(c[lUnit], 2)} {lUnit === 'sqft' ? 'فوت مربع' : 'متر مربع'}
+                    {c.name} — {fmtDecimal(c[lUnit], 2)}{' '}
+                    {lUnit === 'sqft' ? 'فوت مربع' : 'متر مربع'}
                   </option>
                 ))}
               </SelectBox>
@@ -428,36 +448,45 @@ export const OperationsTools: React.FC<CommonProps> = ({
               <InputBox value={lQty} onChange={(e) => setLQty(e.target.value)} placeholder="۱" />
             </div>
             <div>
-              <FieldLabel>قیمت هر {lUnit === 'sqft' ? 'فوت' : 'متر'} چرم (تومان)</FieldLabel>
-              <InputBox value={lPrice} onChange={(e) => setLPrice(e.target.value)} placeholder="مثلاً ۱۸۰٬۰۰۰" />
+              <FieldLabel>قیمت هر {lUnit === 'sqft' ? 'فوت' : 'متر'} چرم</FieldLabel>
+              <InputBox
+                unit="تومان"
+                value={lPrice}
+                onChange={(e) => setLPrice(e.target.value)}
+                placeholder="مثلاً ۱۸۰٬۰۰۰"
+              />
             </div>
             <div>
-              <FieldLabel>ضریب پرت برش (٪)</FieldLabel>
-              <InputBox value={lWaste} onChange={(e) => setLWaste(e.target.value)} placeholder="۲۰" />
+              <FieldLabel>ضریب پرت برش</FieldLabel>
+              <InputBox unit="%" value={lWaste} onChange={(e) => setLWaste(e.target.value)} placeholder="۲۰" />
             </div>
           </div>
 
           <OutputBox>
             {!lReady ? (
-              <p className="text-[#78716C]">تعداد و اطلاعات چرم را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                تعداد و اطلاعات چرم را وارد کنید.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">متراژ خالص الگو:</span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">متراژ خالص الگو:</span>
                   <span>
                     {fmtDecimal(netArea, 2)} {lUnit === 'sqft' ? 'فوت مربع' : 'متر مربع'}
                   </span>
                 </div>
-                <div className="flex justify-between font-semibold text-[#5C2D12]">
+                <div className="flex justify-between font-bold text-[#5C2D12] dark:text-[#F9D896]">
                   <span>متراژ لازم با پرت ({toFaDigits(lW || '20')}٪):</span>
                   <span>
                     {fmtDecimal(grossArea, 2)} {lUnit === 'sqft' ? 'فوت مربع' : 'متر مربع'}
                   </span>
                 </div>
                 {Number.isFinite(totalMatCost) && (
-                  <div className="flex justify-between pt-1.5 border-t border-[#E7E2DA]">
+                  <div className="flex justify-between pt-1.5 border-t border-[#E6D8C5] dark:border-[#3E2A1D]">
                     <span className="font-medium">هزینه تقریبی مواد چرم:</span>
-                    <span className="font-bold text-emerald-800">{fmt(totalMatCost)} تومان</span>
+                    <span className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                      {fmt(totalMatCost)} تومان
+                    </span>
                   </div>
                 )}
               </div>
@@ -471,8 +500,10 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="eta"
           title="تاریخ تحویل تقریبی"
           icon="📅"
+          skin="cream"
           isFav={isFav('eta')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('holidays')}
           editLabel="لیست تعطیلات"
           onClear={() => {
@@ -523,28 +554,31 @@ export const OperationsTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!etaReady ? (
-              <p className="text-[#78716C]">تاریخ شمسی معتبر (مثلاً ۱۴۰۵/۰۹/۲۵) و روز آماده‌سازی را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                تاریخ شمسی معتبر (مثلاً ۱۴۰۵/۰۹/۲۵) و روز آماده‌سازی را وارد کنید.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
-                <span className="text-xs text-[#78716C] block">بازه تحویل تقریبی (با کسر جمعه‌ها و تعطیلات رسمی):</span>
-                <p className="font-bold text-[#5C2D12]">
+                <span className="text-xs text-[#7D6652] dark:text-[#B9A48E] block">
+                  بازه تحویل تقریبی (با کسر جمعه‌ها و تعطیلات رسمی):
+                </span>
+                <p className="font-extrabold text-[#5C2D12] dark:text-[#F9D896] text-base">
                   {etaMinStr === etaMaxStr ? etaMinStr : `از ${etaMinStr} تا ${etaMaxStr}`}
                 </p>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                etaReady
-                  ? `زمان تحویل تقریبی سفارش شما: ${
-                      etaMinStr === etaMaxStr ? etaMinStr : `بین ${etaMinStr} تا ${etaMaxStr}`
-                    }`
-                  : ''
-              }
-              label="کپی زمان تحویل"
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              etaReady
+                ? `زمان تحویل تقریبی سفارش شما: ${
+                    etaMinStr === etaMaxStr ? etaMinStr : `بین ${etaMinStr} تا ${etaMaxStr}`
+                  }`
+                : ''
+            }
+            label="کپی زمان تحویل"
+          />
         </ToolCard>
       )}
 
@@ -553,8 +587,10 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="care"
           title="یادآور مراقبت از چرم"
           icon="🧽"
+          skin="cream"
           isFav={isFav('care')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setCareName('');
             setCareDate(todayJalali());
@@ -595,29 +631,33 @@ export const OperationsTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!careDueMin || !careDueMax ? (
-              <p className="text-[#78716C]">تاریخ خرید شمسی معتبر وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                تاریخ خرید شمسی معتبر وارد کنید.
+              </p>
             ) : (
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-[#78716C]">تاریخ پیشنهادی واکس/نرم‌کننده:</span>
-                  <span className="font-bold text-[#5C2D12]">
+                  <span className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
+                    تاریخ پیشنهادی واکس/نرم‌کننده:
+                  </span>
+                  <span className="font-extrabold text-[#5C2D12] dark:text-[#F9D896]">
                     {formatJalaliFa(careDueMin)} تا {formatJalaliFa(careDueMax)}
                   </span>
                 </div>
-                <p className="text-xs text-[#44403C] dark:text-[#C4BDB5] bg-white dark:bg-[#1C1917] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-2.5 whitespace-pre-line leading-relaxed">
+                <p className="text-xs text-[#4A3222] dark:text-[#DFCBB4] bg-[#F5ECDF] dark:bg-[#24160E] border border-[#E2D2BC] dark:border-[#493223] rounded-xl p-3 whitespace-pre-line leading-relaxed">
                   {careCustomerText}
                 </p>
               </div>
             )}
           </OutputBox>
 
-          <div className="flex flex-wrap gap-2">
-            <CopyButton text={careCustomerText} label="کپی پیام مراقبت" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <CopyButton text={careCustomerText} label="کپی پیام مراقبت" fullWidth />
             <button
               type="button"
               onClick={handleSaveCare}
               disabled={!careDueMin}
-              className="min-h-[42px] px-3.5 text-xs sm:text-sm font-medium bg-[#7C3F1D] text-white rounded-lg hover:bg-[#5C2D12] inline-flex items-center gap-1.5 disabled:opacity-40"
+              className="w-full min-h-[44px] px-3.5 text-xs sm:text-sm font-bold leather-surface text-[#F9D896] rounded-xl inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
               <Plus className="w-4 h-4" />
               <span>ذخیره در لیست یادآور</span>
@@ -625,14 +665,17 @@ export const OperationsTools: React.FC<CommonProps> = ({
           </div>
 
           {settings.careList.length > 0 && (
-            <div className="pt-3 border-t border-[#F1EDE6] dark:border-[#2E2925] space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#5C2D12] dark:text-[#E59866]">
+            <div className="pt-3 border-t border-[#E6D8C5] dark:border-[#3E2A1D] space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold text-[#5C2D12] dark:text-[#F9D896]">
                 <span className="flex items-center gap-1.5">
                   <BellRing className="w-3.5 h-3.5" />
-                  <span>امروز باید پیام بدی ({toFaDigits(dueTodayOrOverdue.length)} مورد سررسید / {toFaDigits(settings.careList.length)} کل)</span>
+                  <span>
+                    امروز باید پیام بدی ({toFaDigits(dueTodayOrOverdue.length)} مورد سررسید /{' '}
+                    {toFaDigits(settings.careList.length)} کل)
+                  </span>
                 </span>
               </div>
-              <div className="space-y-1.5 max-h-52 overflow-y-auto">
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
                 {settings.careList.map((item) => {
                   const due = parseJalali(item.dueDate);
                   const isDue = !item.done && due && compareJalali(due, todayParsed) <= 0;
@@ -640,24 +683,24 @@ export const OperationsTools: React.FC<CommonProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className={`p-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+                      className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
                         item.done
-                          ? 'bg-[#FAF8F5] dark:bg-[#141210] border-[#E7E2DA] dark:border-[#2E2925] opacity-60'
+                          ? 'bg-[#F6EFE6] dark:bg-[#140C08] border-[#E1D0BA] dark:border-[#3E2A1D] opacity-60'
                           : isDue
-                          ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'
-                          : 'bg-[#FAF8F5] dark:bg-[#141210] border-[#E7E2DA] dark:border-[#2E2925]'
+                          ? 'bg-[#FCEAC6] dark:bg-[#2F2010] border-[#E7BC6C]'
+                          : 'bg-[#FFFDF9] dark:bg-[#140C08] border-[#E1D0BA] dark:border-[#3E2A1D]'
                       }`}
                     >
                       <div className="min-w-0">
-                        <span className="font-semibold block truncate">
+                        <span className="font-bold block truncate">
                           {item.customer} — {item.product}
                         </span>
-                        <span className="text-[#78716C] dark:text-[#A8A29E]">
+                        <span className="text-[#7D6652] dark:text-[#B9A48E]">
                           سررسید: {toFaDigits(item.dueDate)} {isDue ? '(امروز/گذشته)' : ''}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <CopyButton text={msg} label="کپی" className="!min-h-[34px] !px-2 !text-xs" />
+                        <CopyButton text={msg} label="کپی" className="!min-h-[34px] !px-2.5 !text-xs" />
                         <button
                           type="button"
                           title="انجام شد"
@@ -668,7 +711,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
                               ),
                             })
                           }
-                          className="min-h-[34px] min-w-[34px] rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"
+                          className="min-h-[34px] min-w-[34px] rounded-lg hover:bg-emerald-100 text-emerald-700 flex items-center justify-center"
                         >
                           <CheckCircle2 className="w-4 h-4" />
                         </button>
@@ -680,7 +723,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
                               careList: settings.careList.filter((x) => x.id !== item.id),
                             })
                           }
-                          className="min-h-[34px] min-w-[34px] rounded-lg hover:bg-red-100 dark:hover:bg-red-950 text-red-600 dark:text-red-400 flex items-center justify-center"
+                          className="min-h-[34px] min-w-[34px] rounded-lg hover:bg-red-100 text-red-600 flex items-center justify-center"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -699,29 +742,39 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="leathertype"
           title="راهنمای نوع چرم"
           icon="🐑"
+          skin="cream"
           isFav={isFav('leathertype')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('leatherInfo')}
           onClear={() => {}}
         >
-          <div className="space-y-2 max-h-80 overflow-y-auto pl-1">
+          <div className="space-y-2.5 max-h-96 overflow-y-auto pl-1">
             {settings.leatherInfo.map((row) => (
               <div
                 key={row.id}
-                className="p-2.5 bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg text-xs space-y-1"
+                className="p-3 bg-[#FFFDF9] dark:bg-[#140C08] border border-[#E1D0BA] dark:border-[#493223] rounded-2xl text-xs space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <strong className="text-sm text-[#5C2D12] dark:text-[#E59866]">{row.name}</strong>
+                  <strong className="text-sm text-[#5C2D12] dark:text-[#F9D896]">{row.name}</strong>
                   <CopyButton
                     text={`${row.name}\nنرمی: ${row.softness}\nدوام: ${row.durability}\nباز شدن: ${row.stretch}\nمراقبت: ${row.care}`}
                     label="کپی"
-                    className="!min-h-[32px] !px-2 !text-[11px]"
+                    className="!min-h-[32px] !px-2.5 !text-[11px]"
                   />
                 </div>
-                <p><span className="text-[#78716C] dark:text-[#A8A29E]">نرمی:</span> {row.softness}</p>
-                <p><span className="text-[#78716C] dark:text-[#A8A29E]">دوام:</span> {row.durability}</p>
-                <p><span className="text-[#78716C] dark:text-[#A8A29E]">جا باز کردن:</span> {row.stretch}</p>
-                <p><span className="text-[#78716C] dark:text-[#A8A29E]">مراقبت:</span> {row.care}</p>
+                <p>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">نرمی:</span> {row.softness}
+                </p>
+                <p>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">دوام:</span> {row.durability}
+                </p>
+                <p>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">جا باز کردن:</span> {row.stretch}
+                </p>
+                <p>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">مراقبت:</span> {row.care}
+                </p>
               </div>
             ))}
           </div>
@@ -733,9 +786,11 @@ export const OperationsTools: React.FC<CommonProps> = ({
           id="pdf"
           title="ویرایشگر PDF فارسی و رسید پستی"
           icon="📄"
+          skin="cream"
           wide
           isFav={isFav('pdf')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setRcRecName('');
             setRcRecPhone('');
@@ -754,33 +809,61 @@ export const OperationsTools: React.FC<CommonProps> = ({
                 </div>
                 <div>
                   <FieldLabel>تلفن فرستنده</FieldLabel>
-                  <InputBox value={rcSenderPhone} onChange={(e) => setRcSenderPhone(e.target.value)} placeholder="۰۹۱۲..." />
+                  <InputBox
+                    value={rcSenderPhone}
+                    onChange={(e) => setRcSenderPhone(e.target.value)}
+                    placeholder="۰۹۱۲..."
+                  />
                 </div>
                 <div>
                   <FieldLabel>نام گیرنده</FieldLabel>
-                  <InputBox value={rcRecName} onChange={(e) => setRcRecName(e.target.value)} placeholder="نام مشتری" />
+                  <InputBox
+                    value={rcRecName}
+                    onChange={(e) => setRcRecName(e.target.value)}
+                    placeholder="نام مشتری"
+                  />
                 </div>
                 <div>
                   <FieldLabel>موبایل گیرنده</FieldLabel>
-                  <InputBox value={rcRecPhone} onChange={(e) => setRcRecPhone(e.target.value)} placeholder="۰۹..." />
+                  <InputBox
+                    value={rcRecPhone}
+                    onChange={(e) => setRcRecPhone(e.target.value)}
+                    placeholder="۰۹..."
+                  />
                 </div>
                 <div>
                   <FieldLabel>کد پستی</FieldLabel>
-                  <InputBox value={rcRecZip} onChange={(e) => setRcRecZip(e.target.value)} placeholder="۱۰ رقمی" />
+                  <InputBox
+                    value={rcRecZip}
+                    onChange={(e) => setRcRecZip(e.target.value)}
+                    placeholder="۱۰ رقمی"
+                  />
                 </div>
                 <div>
-                  <FieldLabel>کد رهگیری پستی / تیپاکس</FieldLabel>
-                  <InputBox value={rcTrack} onChange={(e) => setRcTrack(e.target.value)} placeholder="اختیاری" />
+                  <FieldLabel>کد رهگیری پستی</FieldLabel>
+                  <InputBox
+                    value={rcTrack}
+                    onChange={(e) => setRcTrack(e.target.value)}
+                    placeholder="اختیاری"
+                  />
                 </div>
               </div>
               <div>
                 <FieldLabel>آدرس دقیق گیرنده</FieldLabel>
-                <InputBox value={rcRecAddr} onChange={(e) => setRcRecAddr(e.target.value)} placeholder="استان، شهر، خیابان، پلاک، واحد" />
+                <InputBox
+                  value={rcRecAddr}
+                  onChange={(e) => setRcRecAddr(e.target.value)}
+                  placeholder="استان، شهر، خیابان، پلاک، واحد"
+                />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <FieldLabel>شرح مرسوله</FieldLabel>
-                  <InputBox value={rcItems} onChange={(e) => setRcItems(e.target.value)} placeholder="کت چرم مشکی سایز ۵۰" />
+                  <InputBox
+                    value={rcItems}
+                    onChange={(e) => setRcItems(e.target.value)}
+                    placeholder="کت چرم مشکی سایز ۵۰"
+                  />
                 </div>
                 <div>
                   <FieldLabel>وضعیت پرداخت</FieldLabel>
@@ -791,43 +874,28 @@ export const OperationsTools: React.FC<CommonProps> = ({
                   </SelectBox>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <div className="flex gap-1 bg-[#FAF8F5] dark:bg-[#141210] p-1 rounded-lg border border-[#E7E2DA] dark:border-[#2E2925]">
-                  <button
-                    type="button"
-                    onClick={() => setRcPrintMode('a4')}
-                    className={`min-h-[36px] px-2.5 text-xs font-medium rounded-md ${
-                      rcPrintMode === 'a4'
-                        ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                        : 'text-[#78716C] dark:text-[#A8A29E]'
-                    }`}
-                  >
-                    چاپ A4
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRcPrintMode('10x15')}
-                    className={`min-h-[36px] px-2.5 text-xs font-medium rounded-md ${
-                      rcPrintMode === '10x15'
-                        ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                        : 'text-[#78716C] dark:text-[#A8A29E]'
-                    }`}
-                  >
-                    لیبل پستی ۱۰×۱۵
-                  </button>
-                </div>
+              <SegmentedToggle
+                value={rcPrintMode}
+                onChange={(v) => setRcPrintMode(v as 'a4' | '10x15')}
+                options={[
+                  { value: 'a4', label: 'چاپ A4' },
+                  { value: '10x15', label: 'لیبل پستی ۱۰×۱۵' },
+                ]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     document.body.classList.toggle('print-label-10x15', rcPrintMode === '10x15');
                     window.print();
                   }}
-                  className="min-h-[42px] px-4 text-sm font-medium bg-[#7C3F1D] text-white rounded-lg hover:bg-[#5C2D12] inline-flex items-center gap-2"
+                  className="w-full min-h-[44px] px-4 text-xs sm:text-sm font-bold leather-surface text-[#F9D896] rounded-xl inline-flex items-center justify-center gap-2"
                 >
                   <Printer className="w-4 h-4" />
                   <span>چاپ / ذخیره PDF</span>
                 </button>
                 <CopyButton
+                  fullWidth
                   text={`گیرنده: ${rcRecName || '—'}\nتلفن: ${rcRecPhone || '—'}\nآدرس: ${rcRecAddr || '—'}\nکد پستی: ${rcRecZip || '—'}\nکد رهگیری: ${rcTrack || '—'}`}
                   label="کپی رسید متنی"
                 />
@@ -836,44 +904,46 @@ export const OperationsTools: React.FC<CommonProps> = ({
 
             <div
               id="postal-receipt-print"
-              className="border-2 border-dashed border-[#D6CFC4] dark:border-[#3A332E] rounded-xl p-4 bg-[#FAF8F5] dark:bg-[#141210] text-xs sm:text-sm space-y-2.5"
+              className="border-2 border-dashed border-[#D6C1A8] dark:border-[#533927] rounded-2xl p-4 bg-[#FFFDF9] dark:bg-[#140C08] text-xs sm:text-sm space-y-2.5"
             >
-              <div className="flex justify-between items-center border-b border-[#D6CFC4] dark:border-[#3A332E] pb-2">
-                <strong className="text-base text-[#5C2D12] dark:text-[#E59866]">{rcSender || 'امپراطور چرم'}</strong>
-                <span className="text-xs text-[#78716C] dark:text-[#A8A29E] tabular-nums">
+              <div className="flex justify-between items-center border-b border-[#E1D0BA] dark:border-[#3E2A1D] pb-2">
+                <strong className="text-base text-[#5C2D12] dark:text-[#F9D896]">
+                  {rcSender || 'امپراطور چرم'}
+                </strong>
+                <span className="text-xs text-[#7D6652] dark:text-[#B9A48E] tabular-nums">
                   تاریخ: {toFaDigits(todayJalali())}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <span className="text-[#78716C] dark:text-[#A8A29E]">فرستنده: </span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">فرستنده: </span>
                   <span>{rcSender}</span>
                 </div>
                 <div>
-                  <span className="text-[#78716C] dark:text-[#A8A29E]">تلفن: </span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">تلفن: </span>
                   <span className="tabular-nums">{toFaDigits(rcSenderPhone || '—')}</span>
                 </div>
               </div>
-              <div className="bg-white dark:bg-[#1C1917] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-3 space-y-1.5">
+              <div className="bg-[#FAF4EA] dark:bg-[#1E130D] border border-[#E1D0BA] dark:border-[#3E2A1D] rounded-xl p-3 space-y-1.5">
                 <div>
-                  <span className="text-[#78716C] dark:text-[#A8A29E]">گیرنده: </span>
-                  <strong className="text-[#1C1917] dark:text-[#F5F2EC]">{rcRecName || '—'}</strong>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">گیرنده: </span>
+                  <strong>{rcRecName || '—'}</strong>
                 </div>
                 <div>
-                  <span className="text-[#78716C] dark:text-[#A8A29E]">موبایل: </span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">موبایل: </span>
                   <span className="tabular-nums">{toFaDigits(rcRecPhone || '—')}</span>
                 </div>
                 <div>
-                  <span className="text-[#78716C] dark:text-[#A8A29E]">آدرس: </span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">آدرس: </span>
                   <span>{rcRecAddr || '—'}</span>
                 </div>
                 <div className="flex flex-wrap justify-between gap-2 pt-1">
                   <span>
-                    <span className="text-[#78716C] dark:text-[#A8A29E]">کد پستی: </span>
+                    <span className="text-[#7D6652] dark:text-[#B9A48E]">کد پستی: </span>
                     <strong className="tabular-nums">{toFaDigits(rcRecZip || '—')}</strong>
                   </span>
                   <span>
-                    <span className="text-[#78716C] dark:text-[#A8A29E]">وضعیت: </span>
+                    <span className="text-[#7D6652] dark:text-[#B9A48E]">وضعیت: </span>
                     <strong>{rcPay}</strong>
                   </span>
                 </div>

@@ -2,7 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { SettingsState } from '../../data/defaults';
 import { fmt, fmtDecimal, numToWords, parseNum, toFaDigits } from '../../utils/persian';
-import { CopyButton, FieldLabel, InputBox, OutputBox, SelectBox, ToolCard } from '../ToolCard';
+import {
+  CopyButton,
+  FieldLabel,
+  InputBox,
+  OutputBox,
+  SegmentedToggle,
+  SelectBox,
+  ToolCard,
+} from '../ToolCard';
 import { EditableTableKey } from '../EditableTableModal';
 
 interface CommonProps {
@@ -13,6 +21,7 @@ interface CommonProps {
   onOpenTable: (key: EditableTableKey) => void;
   canSee: (id: string) => boolean;
   visibleIds: Set<string>;
+  onBack?: () => void;
   onSendToDeposit?: (priceStr: string) => void;
   transferDepositTotal?: { value: string; nonce: number } | null;
 }
@@ -35,13 +44,19 @@ export const PriceToolInner: React.FC<{
 
   const invalidMg = mg < 0 || mg >= 95;
 
-  let resultNode: React.ReactNode = <p className="text-[#78716C] dark:text-[#A8A29E]">عدد را وارد کنید.</p>;
+  let resultNode: React.ReactNode = (
+    <p className="text-center text-xs sm:text-sm text-[#C7B095] py-2">
+      مبلغ خرید را وارد کنید تا قیمت فروش محاسبه شود.
+    </p>
+  );
   let copyStr = '';
   let computedSellForTransfer = '';
 
   if (invalidMg) {
     resultNode = (
-      <p className="text-red-700 dark:text-red-400 font-medium">درصد سود باید کمتر از ۹۵٪ و غیرمنفی باشد.</p>
+      <p className="text-red-300 font-semibold text-center">
+        درصد سود باید کمتر از ۹۵٪ و غیرمنفی باشد.
+      </p>
     );
   } else if (mode === 'normal') {
     if (Number.isFinite(buy) && buy > 0) {
@@ -54,27 +69,29 @@ export const PriceToolInner: React.FC<{
       computedSellForTransfer = String(finalPrice);
 
       resultNode = (
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">قیمت فروش پیشنهادی:</span>
-            <span className="text-xl font-bold text-[#5C2D12] dark:text-[#E59866]">{fmt(finalPrice)} تومان</span>
+        <div className="space-y-3 text-center">
+          <div>
+            <span className="text-xs text-[#E7D0AF] block mb-1">قیمت فروش</span>
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#F9D896] tracking-tight tabular-nums">
+              {fmt(finalPrice)} <span className="text-sm font-semibold text-[#E8C894]">تومان</span>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#E7E2DA] dark:border-[#2E2925] text-xs">
-            <div>
-              <span className="text-[#78716C] dark:text-[#A8A29E]">قیمت تمام‌شده: </span>
-              <span className="font-semibold">{fmt(totalCost)}</span>
+          <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-[#D9A24E]/30 text-xs">
+            <div className="border-l border-[#D9A24E]/25 pl-2">
+              <span className="text-[#C7B095] block">سود</span>
+              <span className="font-bold text-sm text-[#F8EBD7]">{fmt(profit)} تومان</span>
             </div>
             <div>
-              <span className="text-[#78716C] dark:text-[#A8A29E]">سود خالص: </span>
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">{fmt(profit)}</span>
+              <span className="text-[#C7B095] block">درصد سود واقعی</span>
+              <span className="font-bold text-sm text-[#F0C472]">{fmtDecimal(realMargin, 1)}٪</span>
             </div>
             <div>
-              <span className="text-[#78716C]">پیش از رُند: </span>
-              <span>{fmt(Math.round(raw))}</span>
+              <span className="text-[#B59C82]">قیمت تمام‌شده: </span>
+              <span className="text-[#EDE0CE]">{fmt(totalCost)}</span>
             </div>
             <div>
-              <span className="text-[#78716C]">سود واقعی: </span>
-              <span>{fmtDecimal(realMargin, 1)}٪</span>
+              <span className="text-[#B59C82]">پیش از رُند: </span>
+              <span className="text-[#EDE0CE]">{fmt(Math.round(raw))}</span>
             </div>
           </div>
         </div>
@@ -86,19 +103,18 @@ export const PriceToolInner: React.FC<{
       const profit = sellIn * (mg / 100);
       copyStr = `حداکثر قیمت خرید مجاز: ${fmt(Math.max(0, Math.floor(maxCost)))} تومان`;
       resultNode = (
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-[#78716C]">حداکثر قیمت خرید مجاز:</span>
-            <span
-              className={`text-xl font-bold ${
-                maxCost <= 0 ? 'text-red-700' : 'text-[#5C2D12]'
-              }`}
-            >
-              {maxCost <= 0 ? 'بصرفه نیست' : `${fmt(Math.floor(maxCost))} تومان`}
-            </span>
+        <div className="space-y-2 text-center">
+          <span className="text-xs text-[#E7D0AF] block">حداکثر قیمت خرید مجاز</span>
+          <div
+            className={`text-2xl font-extrabold ${
+              maxCost <= 0 ? 'text-red-300' : 'text-[#F9D896]'
+            }`}
+          >
+            {maxCost <= 0 ? 'بصرفه نیست' : `${fmt(Math.floor(maxCost))} تومان`}
           </div>
-          <div className="text-xs text-[#78716C]">
-            سود هدف از این فروش: <span className="font-semibold text-[#1C1917]">{fmt(profit)} تومان</span>
+          <div className="text-xs text-[#C7B095]">
+            سود هدف از این فروش:{' '}
+            <span className="font-bold text-[#FAF2E6]">{fmt(profit)} تومان</span>
           </div>
         </div>
       );
@@ -107,69 +123,57 @@ export const PriceToolInner: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-1 bg-[#FAF8F5] dark:bg-[#141210] p-1 rounded-lg border border-[#E7E2DA] dark:border-[#2E2925]">
-        <button
-          type="button"
-          onClick={() => setMode('normal')}
-          className={`flex-1 min-h-[40px] text-xs sm:text-sm font-medium rounded-md transition-colors ${
-            mode === 'normal'
-              ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-              : 'text-[#78716C] dark:text-[#A8A29E]'
-          }`}
-        >
-          خرید ← قیمت فروش
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('reverse')}
-          className={`flex-1 min-h-[40px] text-xs sm:text-sm font-medium rounded-md transition-colors ${
-            mode === 'reverse'
-              ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-              : 'text-[#78716C] dark:text-[#A8A29E]'
-          }`}
-        >
-          فروش ← سقف خرید (برعکس)
-        </button>
-      </div>
+      <SegmentedToggle
+        value={mode}
+        onChange={(v) => setMode(v as 'normal' | 'reverse')}
+        options={[
+          { value: 'normal', label: 'خرید ← قیمت فروش' },
+          { value: 'reverse', label: 'فروش ← سقف خرید' },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {mode === 'normal' ? (
           <div>
-            <FieldLabel>قیمت خرید (تومان)</FieldLabel>
+            <FieldLabel>قیمت خرید</FieldLabel>
             <InputBox
               data-k="buy"
+              unit="تومان"
               value={buyStr}
               onChange={(e) => setBuyStr(e.target.value)}
-              placeholder="مثلاً ۲٬۰۰۰٬۰۰۰"
+              placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"
             />
           </div>
         ) : (
           <div>
-            <FieldLabel>قیمت فروش هدف (تومان)</FieldLabel>
+            <FieldLabel>قیمت فروش هدف</FieldLabel>
             <InputBox
               data-k="sell"
+              unit="تومان"
               value={sellStr}
               onChange={(e) => setSellStr(e.target.value)}
-              placeholder="مثلاً ۲٬۸۰۰٬۰۰۰"
+              placeholder="مثلاً ۳٬۱۸۷٬۵۰۰"
             />
           </div>
         )}
         <div>
-          <FieldLabel>هزینه اضافه (تومان)</FieldLabel>
+          <FieldLabel>هزینه اضافه</FieldLabel>
           <InputBox
             data-k="ex"
+            unit="تومان"
             value={ex ? String(ex) : ''}
             onChange={(e) => {
               const v = parseNum(e.target.value);
               onUpdate({ ex: Number.isFinite(v) ? v : 0 });
             }}
-            placeholder="۰"
+            placeholder="۵۰٬۰۰۰"
           />
         </div>
         <div>
-          <FieldLabel>درصد سود از فروش (٪)</FieldLabel>
+          <FieldLabel>درصد سود از فروش</FieldLabel>
           <InputBox
             data-k="mg"
+            unit="%"
             value={mg ? String(mg) : ''}
             onChange={(e) => {
               const v = parseNum(e.target.value);
@@ -186,39 +190,25 @@ export const PriceToolInner: React.FC<{
             onChange={(e) => onUpdate({ rd: Number(e.target.value) || 0 })}
           >
             <option value="0">بدون رُند</option>
-            <option value="1000">۱٬۰۰۰ تومان</option>
-            <option value="10000">۱۰٬۰۰۰ تومان</option>
-            <option value="50000">۵۰٬۰۰۰ تومان</option>
+            <option value="1000">هزار تومان</option>
+            <option value="10000">ده هزار تومان</option>
+            <option value="50000">پنجاه هزار تومان</option>
           </SelectBox>
         </div>
       </div>
 
       <OutputBox>{resultNode}</OutputBox>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyButton text={copyStr} label="کپی قیمت" />
-          {onSendToDeposit && computedSellForTransfer && (
-            <button
-              type="button"
-              onClick={() => onSendToDeposit(computedSellForTransfer)}
-              className="min-h-[42px] px-3 text-xs font-medium bg-[#7C3F1D] text-white rounded-lg hover:bg-[#5C2D12] inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <span>ارسال به بیعانه و قسط</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-        {(buyStr || sellStr) && (
+      <div className="space-y-2">
+        <CopyButton text={copyStr} label="کپی قیمت" fullWidth />
+        {onSendToDeposit && computedSellForTransfer && (
           <button
             type="button"
-            onClick={() => {
-              setBuyStr('');
-              setSellStr('');
-            }}
-            className="text-xs text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F2EC] underline"
+            onClick={() => onSendToDeposit(computedSellForTransfer)}
+            className="w-full min-h-[40px] px-3 text-xs font-semibold bg-[#2E1D12] border border-[#6E4928] text-[#F2CA7B] rounded-xl hover:bg-[#3A2517] inline-flex items-center justify-center gap-1.5"
           >
-            پاک‌کردن مبلغ ورودی
+            <span>ارسال مبلغ به ابزار بیعانه و قسط</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
@@ -234,43 +224,29 @@ export const FinanceTools: React.FC<CommonProps> = ({
   onOpenTable,
   canSee,
   visibleIds,
+  onBack,
   onSendToDeposit,
   transferDepositTotal,
 }) => {
-  // Price state key for reset
   const [priceResetKey, setPriceResetKey] = useState(0);
-
-  // Batch state
   const [batchText, setBatchText] = useState('');
-
-  // Disc state
   const [discPrice, setDiscPrice] = useState('');
   const [discPct, setDiscPct] = useState('');
   const [discCost, setDiscCost] = useState('');
-
-  // Unit state
   const [unitVal, setUnitVal] = useState('');
   const [unitDir, setUnitDir] = useState<'t2r' | 'r2t'>('t2r');
-
-  // BNPL state
   const [bnplBuy, setBnplBuy] = useState('');
   const [bnplEx, setBnplEx] = useState('');
   const [bnplMg, setBnplMg] = useState('');
-
-  // Breakeven state
   const [bePrice, setBePrice] = useState('');
   const [beCost, setBeCost] = useState('');
   const [beDisc, setBeDisc] = useState('');
-
-  // Order profit state
   const [orderItems, setOrderItems] = useState([
     { id: '1', name: 'کت چرم', buy: '', sell: '', qty: '1' },
   ]);
   const [orderShip, setOrderShip] = useState('');
   const [orderPack, setOrderPack] = useState('');
   const [orderFee, setOrderFee] = useState('');
-
-  // Deposit state
   const [depTotal, setDepTotal] = useState('');
   const [depMode, setDepMode] = useState<'pct' | 'amt'>('pct');
   const [depVal, setDepVal] = useState('30');
@@ -282,11 +258,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
     }
   }, [transferDepositTotal]);
 
-  // Words state
   const [wordsVal, setWordsVal] = useState('');
   const [wordsUnit, setWordsUnit] = useState<'toman' | 'rial'>('toman');
 
-  // --- Computations ---
   // Batch
   const batchLines = batchText
     .split(/\r?\n/)
@@ -403,15 +377,16 @@ export const FinanceTools: React.FC<CommonProps> = ({
     : NaN;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {visibleIds.has('price') && canSee('price') && (
         <ToolCard
           id="price"
-          title="قیمت‌گذاری با سود از قیمت فروش"
+          title="قیمت‌گذاری با سود"
           icon="🧮"
-          wide
+          skin="leather"
           isFav={isFav('price')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setPriceResetKey((k) => k + 1)}
         >
           <PriceToolInner
@@ -428,13 +403,14 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="batch"
           title="قیمت‌گذاری گروهی"
           icon="📋"
-          wide
+          skin="leather"
           isFav={isFav('batch')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setBatchText('')}
         >
-          <p className="text-xs text-[#78716C]">
-            هر خط به شکل «نام محصول - قیمت خرید» بنویسید. درصد سود ({toFaDigits(settings.mg)}٪)، هزینه اضافه ({fmt(settings.ex)}) و رُند کردن از ابزار قیمت‌گذاری خوانده می‌شود.
+          <p className="text-xs text-[#C7B095]">
+            هر خط به شکل «نام محصول - قیمت خرید» بنویسید. سود ({toFaDigits(settings.mg)}٪)، هزینه ({fmt(settings.ex)}) و رُند کردن از قیمت‌گذاری خوانده می‌شود.
           </p>
           <textarea
             data-k="batch"
@@ -442,16 +418,16 @@ export const FinanceTools: React.FC<CommonProps> = ({
             value={batchText}
             onChange={(e) => setBatchText(e.target.value)}
             placeholder={'کت چرم بره - ۴٬۵۰۰٬۰۰۰\nکیف اداری گاوی - ۱٬۸۰۰٬۰۰۰\nکمربند - ۳۵۰٬۰۰۰'}
-            className="w-full p-3 text-base bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg text-[#1C1917] dark:text-[#F5F2EC] focus:outline-none focus:ring-2 focus:ring-[#7C3F1D]/25"
+            className="w-full p-3 text-base bg-[#140C08] border border-[#4D3423] rounded-xl text-[#FAF2E6] placeholder:text-[#7E6753] focus:outline-none focus:ring-2 focus:ring-[#D99F45]/35"
           />
           <OutputBox>
             {batchRows.length === 0 ? (
-              <p className="text-[#78716C]">فهرست محصولات را در کادر بالا وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">فهرست محصولات را در کادر بالا وارد کنید.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-[#E7E2DA] text-[#78716C] text-right">
+                    <tr className="border-b border-[#D9A24E]/30 text-[#C7B095] text-right">
                       <th className="py-2 pl-2 font-medium">محصول</th>
                       <th className="py-2 px-2 font-medium">خرید</th>
                       <th className="py-2 px-2 font-medium">قیمت فروش</th>
@@ -460,13 +436,15 @@ export const FinanceTools: React.FC<CommonProps> = ({
                   </thead>
                   <tbody>
                     {batchRows.map((r, i) => (
-                      <tr key={i} className="border-b border-[#F1EDE6] last:border-0">
-                        <td className="py-2 pl-2 font-medium">{r.name}</td>
-                        <td className="py-2 px-2">{Number.isFinite(r.buyVal) ? fmt(r.buyVal) : '—'}</td>
-                        <td className="py-2 px-2 font-bold text-[#5C2D12]">
+                      <tr key={i} className="border-b border-[#4D3423]/40 last:border-0">
+                        <td className="py-2 pl-2 font-medium text-[#FAF2E6]">{r.name}</td>
+                        <td className="py-2 px-2 text-[#D5C0A7]">
+                          {Number.isFinite(r.buyVal) ? fmt(r.buyVal) : '—'}
+                        </td>
+                        <td className="py-2 px-2 font-bold text-[#F9D896]">
                           {Number.isFinite(r.sell) ? fmt(r.sell) : 'عدد نامعتبر'}
                         </td>
-                        <td className="py-2 pr-2 text-emerald-700">
+                        <td className="py-2 pr-2 text-emerald-300">
                           {Number.isFinite(r.profit) ? fmt(r.profit) : '—'}
                         </td>
                       </tr>
@@ -476,9 +454,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton text={batchCopy} label="کپی فهرست قیمت‌ها" />
-          </div>
+          <CopyButton text={batchCopy} label="کپی فهرست قیمت‌ها" fullWidth />
         </ToolCard>
       )}
 
@@ -487,8 +463,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="disc"
           title="تخفیف و ارزش افزوده"
           icon="🏷️"
+          skin="leather"
           isFav={isFav('disc')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setDiscPrice('');
             setDiscPct('');
@@ -497,27 +475,30 @@ export const FinanceTools: React.FC<CommonProps> = ({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <FieldLabel>قیمت اصلی (تومان)</FieldLabel>
+              <FieldLabel>قیمت اصلی</FieldLabel>
               <InputBox
                 data-k="p"
+                unit="تومان"
                 value={discPrice}
                 onChange={(e) => setDiscPrice(e.target.value)}
                 placeholder="مثلاً ۳٬۰۰۰٬۰۰۰"
               />
             </div>
             <div>
-              <FieldLabel>درصد تخفیف (٪)</FieldLabel>
+              <FieldLabel>درصد تخفیف</FieldLabel>
               <InputBox
                 data-k="d"
+                unit="%"
                 value={discPct}
                 onChange={(e) => setDiscPct(e.target.value)}
                 placeholder="مثلاً ۱۵"
               />
             </div>
             <div>
-              <FieldLabel>ارزش افزوده (٪)</FieldLabel>
+              <FieldLabel>ارزش افزوده</FieldLabel>
               <InputBox
                 data-k="vat"
+                unit="%"
                 value={String(vat)}
                 onChange={(e) => {
                   const v = parseNum(e.target.value);
@@ -530,6 +511,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
               <FieldLabel>قیمت تمام‌شده (اختیاری)</FieldLabel>
               <InputBox
                 data-k="cost"
+                unit="تومان"
                 value={discCost}
                 onChange={(e) => setDiscCost(e.target.value)}
                 placeholder="برای محاسبه سود"
@@ -538,27 +520,27 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!hasDisc ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
-              <div className="space-y-1.5 text-sm">
+              <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">مبلغ تخفیف:</span>
+                  <span className="text-[#C7B095]">مبلغ تخفیف:</span>
                   <span>{fmt(discAmount)} تومان</span>
                 </div>
-                <div className="flex justify-between font-semibold">
+                <div className="flex justify-between font-bold text-base">
                   <span>قیمت پس از تخفیف:</span>
-                  <span className="text-[#5C2D12]">{fmt(afterDisc)} تومان</span>
+                  <span className="text-[#F9D896]">{fmt(afterDisc)} تومان</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">با ارزش افزوده ({toFaDigits(vat)}٪):</span>
+                  <span className="text-[#C7B095]">با ارزش افزوده ({toFaDigits(vat)}٪):</span>
                   <span className="font-bold">{fmt(withVat)} تومان</span>
                 </div>
                 {Number.isFinite(profitAfterDisc) && (
-                  <div className="flex justify-between pt-1.5 border-t border-[#E7E2DA]">
-                    <span className="text-[#78716C]">سود پس از تخفیف:</span>
+                  <div className="flex justify-between pt-2 border-t border-[#D9A24E]/30">
+                    <span className="text-[#C7B095]">سود پس از تخفیف:</span>
                     <span
                       className={`font-bold ${
-                        profitAfterDisc <= 0 ? 'text-red-700' : 'text-emerald-700'
+                        profitAfterDisc <= 0 ? 'text-red-300' : 'text-emerald-300'
                       }`}
                     >
                       {fmt(profitAfterDisc)} تومان
@@ -568,15 +550,14 @@ export const FinanceTools: React.FC<CommonProps> = ({
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                hasDisc
-                  ? `قیمت با تخفیف: ${fmt(afterDisc)} تومان\nبا ارزش افزوده: ${fmt(withVat)} تومان`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              hasDisc
+                ? `قیمت با تخفیف: ${fmt(afterDisc)} تومان\nبا ارزش افزوده: ${fmt(withVat)} تومان`
+                : ''
+            }
+          />
         </ToolCard>
       )}
 
@@ -585,38 +566,25 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="unit"
           title="تومان ↔ ریال"
           icon="💱"
+          skin="leather"
           isFav={isFav('unit')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setUnitVal('')}
         >
-          <div className="flex gap-1 bg-[#FAF8F5] dark:bg-[#141210] p-1 rounded-lg border border-[#E7E2DA] dark:border-[#2E2925]">
-            <button
-              type="button"
-              onClick={() => setUnitDir('t2r')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                unitDir === 't2r'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              تومان به ریال (× ۱۰)
-            </button>
-            <button
-              type="button"
-              onClick={() => setUnitDir('r2t')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                unitDir === 'r2t'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              ریال به تومان (÷ ۱۰)
-            </button>
-          </div>
+          <SegmentedToggle
+            value={unitDir}
+            onChange={(v) => setUnitDir(v as 't2r' | 'r2t')}
+            options={[
+              { value: 't2r', label: 'تومان به ریال (× ۱۰)' },
+              { value: 'r2t', label: 'ریال به تومان (÷ ۱۰)' },
+            ]}
+          />
           <div>
             <FieldLabel>مبلغ ({unitDir === 't2r' ? 'تومان' : 'ریال'})</FieldLabel>
             <InputBox
               data-k="u"
+              unit={unitDir === 't2r' ? 'تومان' : 'ریال'}
               value={unitVal}
               onChange={(e) => setUnitVal(e.target.value)}
               placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"
@@ -624,27 +592,26 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!Number.isFinite(uRes) ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
-              <div className="space-y-1.5">
-                <div className="text-lg font-bold text-[#5C2D12]">
+              <div className="space-y-1.5 text-center">
+                <div className="text-xl font-extrabold text-[#F9D896]">
                   {fmt(uRes)} {unitDir === 't2r' ? 'ریال' : 'تومان'}
                 </div>
-                <div className="text-xs text-[#57534E]">
+                <div className="text-xs text-[#E7D0AF]">
                   {numToWords(uRes)} {unitDir === 't2r' ? 'ریال' : 'تومان'}
                 </div>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                Number.isFinite(uRes)
-                  ? `${fmt(uRes)} ${unitDir === 't2r' ? 'ریال' : 'تومان'}`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              Number.isFinite(uRes)
+                ? `${fmt(uRes)} ${unitDir === 't2r' ? 'ریال' : 'تومان'}`
+                : ''
+            }
+          />
         </ToolCard>
       )}
 
@@ -653,8 +620,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="bnpl"
           title="قیمت‌گذاری با کارمزد اقساط"
           icon="💳"
+          skin="leather"
           isFav={isFav('bnpl')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('bnpl')}
           editLabel="مدیریت پلتفرم‌ها"
           onClear={() => {
@@ -665,9 +634,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <FieldLabel>قیمت خرید (تومان)</FieldLabel>
+              <FieldLabel>قیمت خرید</FieldLabel>
               <InputBox
                 data-k="buy"
+                unit="تومان"
                 value={bnplBuy}
                 onChange={(e) => setBnplBuy(e.target.value)}
                 placeholder="مثلاً ۳٬۰۰۰٬۰۰۰"
@@ -677,15 +647,17 @@ export const FinanceTools: React.FC<CommonProps> = ({
               <FieldLabel>هزینه اضافه</FieldLabel>
               <InputBox
                 data-k="ex"
+                unit="تومان"
                 value={bnplEx}
                 onChange={(e) => setBnplEx(e.target.value)}
                 placeholder={fmt(settings.ex)}
               />
             </div>
             <div>
-              <FieldLabel>سود هدف (٪)</FieldLabel>
+              <FieldLabel>سود هدف</FieldLabel>
               <InputBox
                 data-k="mg"
+                unit="%"
                 value={bnplMg}
                 onChange={(e) => setBnplMg(e.target.value)}
                 placeholder={toFaDigits(settings.mg)}
@@ -694,14 +666,15 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
 
           <div className="space-y-2 pt-1">
-            <p className="text-xs font-medium text-[#57534E]">
+            <p className="text-xs font-medium text-[#E7D4BD]">
               کارمزد هر پلتفرم (٪ — قابل ویرایش):
             </p>
             {settings.bnpl.map((p, idx) => (
               <div key={p.id} className="grid grid-cols-12 gap-2 items-center">
-                <span className="col-span-5 text-sm font-medium text-[#1C1917]">{p.name}</span>
+                <span className="col-span-5 text-sm font-medium text-[#FAF2E6]">{p.name}</span>
                 <div className="col-span-7">
                   <InputBox
+                    unit="%"
                     value={p.fee}
                     onChange={(e) => {
                       const next = [...settings.bnpl];
@@ -717,7 +690,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!bnplReady ? (
-              <p className="text-[#78716C]">قیمت خرید را وارد کنید تا قیمت هر پلتفرم محاسبه شود.</p>
+              <p className="text-[#C7B095] text-xs">
+                قیمت خرید را وارد کنید تا قیمت هر پلتفرم محاسبه شود.
+              </p>
             ) : (
               <div className="space-y-2.5">
                 {(() => {
@@ -725,14 +700,15 @@ export const FinanceTools: React.FC<CommonProps> = ({
                   const cashPrice = bMg < 95 ? cost / (1 - bMg / 100) : NaN;
                   return (
                     <>
-                      <div className="text-xs text-[#78716C] pb-1.5 border-b border-[#E7E2DA]">
-                        قیمت نقدی هدف: <span className="font-semibold text-[#1C1917]">{fmt(cashPrice)} تومان</span>
+                      <div className="text-xs text-[#C7B095] pb-1.5 border-b border-[#D9A24E]/30">
+                        قیمت نقدی هدف:{' '}
+                        <span className="font-semibold text-[#F9D896]">{fmt(cashPrice)} تومان</span>
                       </div>
                       {settings.bnpl.map((p) => {
                         const fee = parseNum(p.fee);
                         if (!Number.isFinite(fee)) {
                           return (
-                            <div key={p.id} className="flex justify-between text-xs text-[#78716C]">
+                            <div key={p.id} className="flex justify-between text-xs text-[#C7B095]">
                               <span>{p.name}:</span>
                               <span>درصد کارمزد را وارد کنید</span>
                             </div>
@@ -740,7 +716,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                         }
                         if (bMg + fee >= 95) {
                           return (
-                            <div key={p.id} className="text-xs text-red-700">
+                            <div key={p.id} className="text-xs text-red-300">
                               {p.name}: مجموع سود و کارمزد باید کمتر از ۹۵٪ باشد.
                             </div>
                           );
@@ -758,24 +734,25 @@ export const FinanceTools: React.FC<CommonProps> = ({
                         return (
                           <div
                             key={p.id}
-                            className="p-2.5 bg-white dark:bg-[#1C1917] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg space-y-1 text-xs"
+                            className="p-3 bg-[#140C07]/90 border border-[#5C3D26] rounded-xl space-y-1 text-xs"
                           >
                             <div className="flex justify-between items-baseline">
-                              <span className="font-semibold text-[#1C1917] dark:text-[#F5F2EC]">
+                              <span className="font-semibold text-[#FAF2E6]">
                                 {p.name} (کارمزد {toFaDigits(fee)}٪):
                               </span>
-                              <span className="font-bold text-sm text-[#5C2D12] dark:text-[#E59866]">
+                              <span className="font-extrabold text-sm text-[#F9D896]">
                                 {fmt(targetP)} تومان
                               </span>
                             </div>
-                            <div className="text-[#78716C] flex flex-wrap justify-between gap-1">
+                            <div className="text-[#C7B095] flex flex-wrap justify-between gap-1">
                               <span>مخرج فرمول: {fmtDecimal(denom, 2)}</span>
                               <span
                                 className={
-                                  actualProfitNoChange <= 0 ? 'text-red-700 font-medium' : ''
+                                  actualProfitNoChange <= 0 ? 'text-red-300 font-medium' : ''
                                 }
                               >
-                                بدون تغییر قیمت ← سود واقعی: {fmt(actualProfitNoChange)} ({fmtDecimal(actualPctNoChange, 1)}٪)
+                                بدون تغییر قیمت ← سود واقعی: {fmt(actualProfitNoChange)} (
+                                {fmtDecimal(actualPctNoChange, 1)}٪)
                               </span>
                             </div>
                           </div>
@@ -795,8 +772,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="breakeven"
           title="نقطه‌ی سربه‌سر تخفیف"
           icon="⚖️"
+          skin="leather"
           isFav={isFav('breakeven')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setBePrice('');
             setBeCost('');
@@ -808,6 +787,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
               <FieldLabel>قیمت فروش فعلی</FieldLabel>
               <InputBox
                 data-k="p"
+                unit="تومان"
                 value={bePrice}
                 onChange={(e) => setBePrice(e.target.value)}
                 placeholder="۱٬۰۰۰٬۰۰۰"
@@ -817,15 +797,17 @@ export const FinanceTools: React.FC<CommonProps> = ({
               <FieldLabel>قیمت تمام‌شده</FieldLabel>
               <InputBox
                 data-k="c"
+                unit="تومان"
                 value={beCost}
                 onChange={(e) => setBeCost(e.target.value)}
                 placeholder="۶۰۰٬۰۰۰"
               />
             </div>
             <div>
-              <FieldLabel>تخفیف (٪)</FieldLabel>
+              <FieldLabel>تخفیف</FieldLabel>
               <InputBox
                 data-k="d"
+                unit="%"
                 value={beDisc}
                 onChange={(e) => setBeDisc(e.target.value)}
                 placeholder="۱۵"
@@ -834,11 +816,11 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!beReady ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : m0 <= 0 ? (
-              <p className="text-red-700 font-medium">حاشیه سود فعلی مثبت نیست.</p>
+              <p className="text-red-300 font-medium">حاشیه سود فعلی مثبت نیست.</p>
             ) : m1 <= 0 ? (
-              <div className="space-y-1 text-red-700">
+              <div className="space-y-1 text-red-300">
                 <p className="font-bold">با این تخفیف زیان‌ده است!</p>
                 <p className="text-xs">
                   حاشیه سود قبل: {fmt(m0)} تومان ← حاشیه سود بعد: {fmt(m1)} تومان
@@ -847,16 +829,16 @@ export const FinanceTools: React.FC<CommonProps> = ({
             ) : (
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">حاشیه سود قبل از تخفیف:</span>
+                  <span className="text-[#C7B095]">حاشیه سود قبل از تخفیف:</span>
                   <span>{fmt(m0)} تومان</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">حاشیه سود بعد از تخفیف:</span>
+                  <span className="text-[#C7B095]">حاشیه سود بعد از تخفیف:</span>
                   <span>{fmt(m1)} تومان</span>
                 </div>
-                <div className="pt-2 border-t border-[#E7E2DA] flex justify-between items-baseline">
+                <div className="pt-2 border-t border-[#D9A24E]/30 flex justify-between items-baseline">
                   <span className="font-medium">فروش لازم برای حفظ سود کل:</span>
-                  <span className="font-bold text-[#5C2D12]">
+                  <span className="font-extrabold text-[#F9D896]">
                     {fmtDecimal(beRatio, 2)} برابر ({fmtDecimal((beRatio - 1) * 100, 1)}٪ بیشتر)
                   </span>
                 </div>
@@ -871,8 +853,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="order"
           title="سود یک سفارش چندقلمی"
           icon="🧾"
+          skin="leather"
           isFav={isFav('order')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setOrderItems([{ id: '1', name: '', buy: '', sell: '', qty: '1' }]);
             setOrderShip('');
@@ -891,7 +875,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                     setOrderItems(next);
                   }}
                   placeholder="نام کالا"
-                  className="col-span-4 min-h-[42px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                  className="col-span-4 min-h-[42px] px-2 border border-[#4D3423] rounded-xl bg-[#140C08] text-[#FAF2E6] placeholder:text-[#7E6753]"
                 />
                 <input
                   value={it.buy}
@@ -901,7 +885,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                     setOrderItems(next);
                   }}
                   placeholder="خرید"
-                  className="col-span-3 min-h-[42px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                  className="col-span-3 min-h-[42px] px-2 border border-[#4D3423] rounded-xl bg-[#140C08] text-[#FAF2E6] placeholder:text-[#7E6753] tabular-nums"
                 />
                 <input
                   value={it.sell}
@@ -911,7 +895,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                     setOrderItems(next);
                   }}
                   placeholder="فروش"
-                  className="col-span-3 min-h-[42px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                  className="col-span-3 min-h-[42px] px-2 border border-[#4D3423] rounded-xl bg-[#140C08] text-[#FAF2E6] placeholder:text-[#7E6753] tabular-nums"
                 />
                 <input
                   value={it.qty}
@@ -921,7 +905,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                     setOrderItems(next);
                   }}
                   placeholder="تعداد"
-                  className="col-span-1 min-h-[42px] px-1 text-center border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                  className="col-span-1 min-h-[42px] px-1 text-center border border-[#4D3423] rounded-xl bg-[#140C08] text-[#FAF2E6] tabular-nums"
                 />
                 <button
                   type="button"
@@ -930,7 +914,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                       setOrderItems(orderItems.filter((_, i) => i !== idx));
                     }
                   }}
-                  className="col-span-1 min-h-[42px] text-red-600 dark:text-red-400 flex items-center justify-center"
+                  className="col-span-1 min-h-[42px] text-red-400 flex items-center justify-center"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -944,7 +928,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                   { id: String(Date.now()), name: '', buy: '', sell: '', qty: '1' },
                 ])
               }
-              className="min-h-[38px] px-3 text-xs font-medium bg-[#FAF8F5] dark:bg-[#26221F] border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg inline-flex items-center gap-1 text-[#5C2D12] dark:text-[#E59866]"
+              className="min-h-[38px] px-3 text-xs font-medium bg-[#2C1C12] border border-[#5B3D28] rounded-xl inline-flex items-center gap-1 text-[#E8BC70]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>افزودن قلم</span>
@@ -953,7 +937,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <FieldLabel>هزینه ارسال</FieldLabel>
+              <FieldLabel>ارسال</FieldLabel>
               <InputBox value={orderShip} onChange={(e) => setOrderShip(e.target.value)} placeholder="۰" />
             </div>
             <div>
@@ -968,22 +952,22 @@ export const FinanceTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {ordValidRows === 0 ? (
-              <p className="text-[#78716C]">حداقل یک قلم با قیمت فروش وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">حداقل یک قلم با قیمت فروش وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">جمع فروش:</span>
+                  <span className="text-[#C7B095]">جمع فروش:</span>
                   <span>{fmt(ordSales)} تومان</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">جمع هزینه (کالا + جانبی + کارمزد):</span>
+                  <span className="text-[#C7B095]">جمع هزینه (کالا + جانبی + کارمزد):</span>
                   <span>{fmt(oTotalCost)} تومان</span>
                 </div>
-                <div className="flex justify-between pt-1.5 border-t border-[#E7E2DA]">
+                <div className="flex justify-between pt-2 border-t border-[#D9A24E]/30">
                   <span className="font-semibold">سود خالص سفارش:</span>
                   <span
-                    className={`font-bold ${
-                      oNetProfit <= 0 ? 'text-red-700' : 'text-emerald-700'
+                    className={`font-extrabold ${
+                      oNetProfit <= 0 ? 'text-red-300' : 'text-[#F9D896]'
                     }`}
                   >
                     {fmt(oNetProfit)} تومان ({fmtDecimal(oMargin, 1)}٪)
@@ -1000,8 +984,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="deposit"
           title="بیعانه و قسط"
           icon="💰"
+          skin="leather"
           isFav={isFav('deposit')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setDepTotal('');
             setDepVal('30');
@@ -1010,9 +996,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <FieldLabel>مبلغ کل سفارش (تومان)</FieldLabel>
+              <FieldLabel>مبلغ کل سفارش</FieldLabel>
               <InputBox
                 data-k="total"
+                unit="تومان"
                 value={depTotal}
                 onChange={(e) => setDepTotal(e.target.value)}
                 placeholder="مثلاً ۶٬۰۰۰٬۰۰۰"
@@ -1029,9 +1016,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
               </SelectBox>
             </div>
             <div>
-              <FieldLabel>{depMode === 'pct' ? 'درصد بیعانه (٪)' : 'مبلغ بیعانه (تومان)'}</FieldLabel>
+              <FieldLabel>{depMode === 'pct' ? 'درصد بیعانه' : 'مبلغ بیعانه'}</FieldLabel>
               <InputBox
                 data-k="dep"
+                unit={depMode === 'pct' ? '%' : 'تومان'}
                 value={depVal}
                 onChange={(e) => setDepVal(e.target.value)}
                 placeholder="۳۰"
@@ -1049,29 +1037,29 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!dpReady ? (
-              <p className="text-[#78716C]">مبلغ کل را وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">مبلغ کل را وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">مبلغ بیعانه:</span>
+                  <span className="text-[#C7B095]">مبلغ بیعانه:</span>
                   <span className="font-semibold">{fmt(dpAmount)} تومان</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#78716C]">باقی‌مانده هنگام ارسال:</span>
-                  <span className="font-bold text-[#5C2D12]">{fmt(dpRemain)} تومان</span>
+                  <span className="text-[#C7B095]">باقی‌مانده هنگام ارسال:</span>
+                  <span className="font-extrabold text-[#F9D896]">{fmt(dpRemain)} تومان</span>
                 </div>
                 {Number.isFinite(dpInstallment) && (
-                  <div className="flex justify-between pt-1.5 border-t border-[#E7E2DA]">
-                    <span className="text-[#78716C]">مبلغ هر قسط ({toFaDigits(dpN)} قسط):</span>
-                    <span className="font-bold">{fmt(Math.round(dpInstallment))} تومان</span>
+                  <div className="flex justify-between pt-2 border-t border-[#D9A24E]/30">
+                    <span className="text-[#C7B095]">مبلغ هر قسط ({toFaDigits(dpN)} قسط):</span>
+                    <span className="font-bold text-[#FAF2E6]">
+                      {fmt(Math.round(dpInstallment))} تومان
+                    </span>
                   </div>
                 )}
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton text={dpCopy} label="کپی متن برای مشتری" />
-          </div>
+          <CopyButton text={dpCopy} label="کپی متن برای مشتری" fullWidth />
         </ToolCard>
       )}
 
@@ -1080,8 +1068,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
           id="words"
           title="مبلغ به حروف"
           icon="🔤"
+          skin="leather"
           isFav={isFav('words')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setWordsVal('')}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1107,29 +1097,28 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!Number.isFinite(wToman) ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-2 text-sm">
                 <div>
-                  <span className="text-xs text-[#78716C] block">به تومان:</span>
-                  <p className="font-semibold text-[#5C2D12]">{numToWords(wToman)} تومان</p>
+                  <span className="text-xs text-[#C7B095] block">به تومان:</span>
+                  <p className="font-bold text-[#F9D896]">{numToWords(wToman)} تومان</p>
                 </div>
-                <div className="pt-1.5 border-t border-[#E7E2DA]">
-                  <span className="text-xs text-[#78716C] block">به ریال:</span>
-                  <p className="font-medium">{numToWords(wRial)} ریال</p>
+                <div className="pt-2 border-t border-[#D9A24E]/30">
+                  <span className="text-xs text-[#C7B095] block">به ریال:</span>
+                  <p className="font-medium text-[#FAF2E6]">{numToWords(wRial)} ریال</p>
                 </div>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                Number.isFinite(wToman)
-                  ? `${numToWords(wToman)} تومان (${numToWords(wRial)} ریال)`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              Number.isFinite(wToman)
+                ? `${numToWords(wToman)} تومان (${numToWords(wRial)} ریال)`
+                : ''
+            }
+          />
         </ToolCard>
       )}
     </div>

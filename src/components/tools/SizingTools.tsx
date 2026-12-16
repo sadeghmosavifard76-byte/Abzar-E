@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { SettingsState, ShoeRow } from '../../data/defaults';
 import { fmtDecimal, parseNum, toFaDigits } from '../../utils/persian';
 import {
@@ -6,6 +7,7 @@ import {
   FieldLabel,
   InputBox,
   OutputBox,
+  SegmentedToggle,
   SelectBox,
   SizeWarning,
   ToolCard,
@@ -19,6 +21,7 @@ interface CommonProps {
   onOpenTable: (key: EditableTableKey) => void;
   canSee: (id: string) => boolean;
   visibleIds: Set<string>;
+  onBack?: () => void;
 }
 
 export const SizingTools: React.FC<CommonProps> = ({
@@ -28,31 +31,26 @@ export const SizingTools: React.FC<CommonProps> = ({
   onOpenTable,
   canSee,
   visibleIds,
+  onBack,
 }) => {
-  // 1. Legacy shoe
   const [shoeDir, setShoeDir] = useState<'eu2cm' | 'cm2eu'>('eu2cm');
   const [shoeIn, setShoeIn] = useState('');
 
-  // 2. shoe2
   const [s2Gender, setS2Gender] = useState<'women' | 'men' | 'kids'>('men');
   const [s2By, setS2By] = useState<'eu' | 'uk' | 'us' | 'cm'>('eu');
   const [s2Val, setS2Val] = useState('');
   const [s2Width, setS2Width] = useState('');
 
-  // 3. footguide
   const [fgLen, setFgLen] = useState('');
   const [fgWidth, setFgWidth] = useState('');
   const [fgGender, setFgGender] = useState<'women' | 'men'>('men');
 
-  // 4. belt
   const [beltMode, setBeltMode] = useState<'waist' | 'pant'>('waist');
   const [beltVal, setBeltVal] = useState('');
 
-  // 5. glove
   const [gloveMode, setGloveMode] = useState<'palm' | 'finger'>('palm');
   const [gloveVal, setGloveVal] = useState('');
 
-  // 6. bag
   const [bagL, setBagL] = useState('');
   const [bagW, setBagW] = useState('');
   const [bagT, setBagT] = useState('');
@@ -61,14 +59,14 @@ export const SizingTools: React.FC<CommonProps> = ({
   const [customW, setCustomW] = useState('');
   const [customT, setCustomT] = useState('');
 
-  // --- Calculations ---
   // Legacy shoe: length = EU * 2/3 - 1.5; EU = round((length + 1.5) * 3) / 2
   const shN = parseNum(shoeIn);
-  const shoeRes = Number.isFinite(shN) && shN > 0
-    ? shoeDir === 'eu2cm'
-      ? { eu: shN, cm: (shN * 2) / 3 - 1.5 }
-      : { eu: Math.round((shN + 1.5) * 3) / 2, cm: shN }
-    : null;
+  const shoeRes =
+    Number.isFinite(shN) && shN > 0
+      ? shoeDir === 'eu2cm'
+        ? { eu: shN, cm: (shN * 2) / 3 - 1.5 }
+        : { eu: Math.round((shN + 1.5) * 3) / 2, cm: shN }
+      : null;
 
   // shoe2 closest match
   const s2Num = parseNum(s2Val);
@@ -93,9 +91,7 @@ export const SizingTools: React.FC<CommonProps> = ({
   const fgRows = settings.shoeTbl[fgGender] || [];
   let fgMatch: ShoeRow | null = null;
   if (Number.isFinite(fgL) && fgL > 0 && fgRows.length > 0) {
-    // Pick smallest row with cm >= fgL (or closest)
-    fgMatch =
-      fgRows.find((r) => r.cm >= fgL) || fgRows[fgRows.length - 1];
+    fgMatch = fgRows.find((r) => r.cm >= fgL) || fgRows[fgRows.length - 1];
   }
   const fgWide = Number.isFinite(fgW) && fgW > (fgGender === 'women' ? 9.5 : 10.5);
   const fgCustomerMsg = `راهنمای دقیق اندازه‌گیری پا (امپراطور چرم):
@@ -179,7 +175,6 @@ export const SizingTools: React.FC<CommonProps> = ({
   let bagStatus = '';
   let bagDetail = '';
   if (bagReady && selectedDev) {
-    // Allow rotating length/width inside bag
     const directDiffL = bL - selectedDev.length;
     const directDiffW = bW - selectedDev.width;
     const rotDiffL = bL - selectedDev.width;
@@ -207,44 +202,31 @@ export const SizingTools: React.FC<CommonProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {visibleIds.has('shoe') && canSee('shoe') && (
         <ToolCard
           id="shoe"
           title="سایز کفش و طول پا"
           icon="👟"
+          skin="cream"
           isFav={isFav('shoe')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setShoeIn('')}
         >
-          <div className="flex gap-1 bg-[#FAF8F5] dark:bg-[#141210] p-1 rounded-lg border border-[#E7E2DA] dark:border-[#2E2925]">
-            <button
-              type="button"
-              onClick={() => setShoeDir('eu2cm')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                shoeDir === 'eu2cm'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              سایز EU ← طول پا
-            </button>
-            <button
-              type="button"
-              onClick={() => setShoeDir('cm2eu')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                shoeDir === 'cm2eu'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              طول پا (cm) ← سایز EU
-            </button>
-          </div>
+          <SegmentedToggle
+            value={shoeDir}
+            onChange={(v) => setShoeDir(v as 'eu2cm' | 'cm2eu')}
+            options={[
+              { value: 'eu2cm', label: 'سایز EU ← طول پا' },
+              { value: 'cm2eu', label: 'طول پا (cm) ← سایز EU' },
+            ]}
+          />
           <div>
             <FieldLabel>{shoeDir === 'eu2cm' ? 'سایز کفش (EU)' : 'طول پا (سانتی‌متر)'}</FieldLabel>
             <InputBox
               data-k="s"
+              unit={shoeDir === 'eu2cm' ? 'EU' : 'cm'}
               value={shoeIn}
               onChange={(e) => setShoeIn(e.target.value)}
               placeholder={shoeDir === 'eu2cm' ? 'مثلاً ۴۲' : 'مثلاً ۲۶٫۵'}
@@ -252,11 +234,21 @@ export const SizingTools: React.FC<CommonProps> = ({
           </div>
           <OutputBox>
             {!shoeRes ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="flex justify-between items-center">
-                <span>سایز EU: <strong className="text-[#5C2D12]">{fmtDecimal(shoeRes.eu, 1)}</strong></span>
-                <span>طول پا: <strong className="text-[#5C2D12]">{fmtDecimal(shoeRes.cm, 1)} سانتی‌متر</strong></span>
+                <span>
+                  سایز EU:{' '}
+                  <strong className="text-lg text-[#5C2D12] dark:text-[#F9D896]">
+                    {fmtDecimal(shoeRes.eu, 1)}
+                  </strong>
+                </span>
+                <span>
+                  طول پا:{' '}
+                  <strong className="text-lg text-[#5C2D12] dark:text-[#F9D896]">
+                    {fmtDecimal(shoeRes.cm, 1)} cm
+                  </strong>
+                </span>
               </div>
             )}
           </OutputBox>
@@ -269,26 +261,29 @@ export const SizingTools: React.FC<CommonProps> = ({
           id="shoe2"
           title="جدول سایز کفش کامل"
           icon="👞"
+          skin="cream"
           isFav={isFav('shoe2')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('shoeTbl')}
           onClear={() => {
             setS2Val('');
             setS2Width('');
           }}
         >
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <FieldLabel>جنسیت / رده</FieldLabel>
-              <SelectBox
-                value={s2Gender}
-                onChange={(e) => setS2Gender(e.target.value as 'women' | 'men' | 'kids')}
-              >
-                <option value="men">مردانه</option>
-                <option value="women">زنانه</option>
-                <option value="kids">بچگانه</option>
-              </SelectBox>
-            </div>
+          <div>
+            <FieldLabel>جنسیت / رده</FieldLabel>
+            <SegmentedToggle
+              value={s2Gender}
+              onChange={(v) => setS2Gender(v as 'women' | 'men' | 'kids')}
+              options={[
+                { value: 'men', label: 'مردانه' },
+                { value: 'women', label: 'زنانه' },
+                { value: 'kids', label: 'بچگانه' },
+              ]}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <FieldLabel>نوع سایز ورودی</FieldLabel>
               <SelectBox
@@ -311,62 +306,66 @@ export const SizingTools: React.FC<CommonProps> = ({
               />
             </div>
             <div>
-              <FieldLabel>عرض پا (اختیاری - cm)</FieldLabel>
+              <FieldLabel>عرض پا (اختیاری)</FieldLabel>
               <InputBox
                 data-k="w"
+                unit="cm"
                 value={s2Width}
                 onChange={(e) => setS2Width(e.target.value)}
-                placeholder={s2Gender === 'women' ? 'حد معمول ۹٫۵' : 'حد معمول ۱۰٫۵'}
+                placeholder={s2Gender === 'women' ? 'حد ۹٫۵' : 'حد ۱۰٫۵'}
               />
             </div>
           </div>
 
           <OutputBox>
             {!s2Match ? (
-              <p className="text-[#78716C]">مقدار سایز یا طول پا را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                مقدار سایز یا طول پا را وارد کنید.
+              </p>
             ) : (
-              <div className="space-y-2">
-                <div className="grid grid-cols-4 gap-2 text-center bg-white dark:bg-[#1C1917] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-2.5">
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-4 gap-2 text-center bg-[#F4ECE0] dark:bg-[#24160E] border border-[#DFCEB8] dark:border-[#4D3423] rounded-xl p-2.5">
                   <div>
-                    <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E] block">EU</span>
-                    <span className="font-bold text-[#5C2D12] dark:text-[#E59866]">{fmtDecimal(s2Match.eu, 1)}</span>
+                    <span className="text-[11px] text-[#7D6652] dark:text-[#B9A48E] block">EU</span>
+                    <span className="font-extrabold text-base text-[#5C2D12] dark:text-[#F9D896]">
+                      {fmtDecimal(s2Match.eu, 1)}
+                    </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E] block">UK</span>
+                    <span className="text-[11px] text-[#7D6652] dark:text-[#B9A48E] block">UK</span>
                     <span className="font-bold">{fmtDecimal(s2Match.uk, 1)}</span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E] block">US</span>
+                    <span className="text-[11px] text-[#7D6652] dark:text-[#B9A48E] block">US</span>
                     <span className="font-bold">{fmtDecimal(s2Match.us, 1)}</span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E] block">طول پا</span>
+                    <span className="text-[11px] text-[#7D6652] dark:text-[#B9A48E] block">طول پا</span>
                     <span className="font-bold">{fmtDecimal(s2Match.cm, 1)} cm</span>
                   </div>
                 </div>
                 {s2IsWide && (
-                  <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg p-2">
+                  <p className="text-xs text-[#5B3510] dark:text-[#F0C87D] bg-[#FCEAC6] dark:bg-[#2F2010] border border-[#E7BC6C] rounded-xl p-2.5">
                     عرض پا ({fmtDecimal(s2W, 1)} cm) بیشتر از حد معمول ({fmtDecimal(s2WideLimit, 1)} cm) است ←{' '}
                     <strong>یک سایز بزرگ‌تر</strong>
                     {s2NextRow ? ` (EU ${fmtDecimal(s2NextRow.eu, 1)})` : ''} پیشنهاد می‌شود تا پنجه فشار نبیند.
                   </p>
                 )}
-                <p className="text-xs text-[#57534E] dark:text-[#C4BDB5]">
-                  تفاوت رویه: چرم طبیعی کمی جا باز می‌کند، اما چرم مصنوعی باز نمی‌شود.
-                </p>
               </div>
             )}
           </OutputBox>
-          <div className="flex justify-between items-center gap-2">
-            <CopyButton
-              text={
-                s2Match
-                  ? `معادل سایز کفش (${s2Gender === 'men' ? 'مردانه' : s2Gender === 'women' ? 'زنانه' : 'بچگانه'}): EU ${fmtDecimal(s2Match.eu, 1)} | UK ${fmtDecimal(s2Match.uk, 1)} | US ${fmtDecimal(s2Match.us, 1)} | طول پا ${fmtDecimal(s2Match.cm, 1)} سانتی‌متر`
-                  : ''
-              }
-            />
-          </div>
-          <SizeWarning />
+
+          <SizeWarning customText="رویه چرم طبیعی کمی جا باز می‌کند، اما چرم مصنوعی یا کفش با پنجه باریک باز نمی‌شود." />
+
+          <CopyButton
+            fullWidth
+            label="کپی پیام سایز برای مشتری"
+            text={
+              s2Match
+                ? `معادل سایز کفش (${s2Gender === 'men' ? 'مردانه' : s2Gender === 'women' ? 'زنانه' : 'بچگانه'}): EU ${fmtDecimal(s2Match.eu, 1)} | UK ${fmtDecimal(s2Match.uk, 1)} | US ${fmtDecimal(s2Match.us, 1)} | طول پا ${fmtDecimal(s2Match.cm, 1)} سانتی‌متر`
+                : ''
+            }
+          />
         </ToolCard>
       )}
 
@@ -375,21 +374,21 @@ export const SizingTools: React.FC<CommonProps> = ({
           id="footguide"
           title="راهنمای اندازه‌گیری پا برای مشتری"
           icon="📏"
+          skin="cream"
           isFav={isFav('footguide')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setFgLen('');
             setFgWidth('');
           }}
         >
-          <div className="bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-3 text-xs text-[#44403C] dark:text-[#C4BDB5] whitespace-pre-line leading-relaxed">
+          <div className="bg-[#FFFDF9] dark:bg-[#140C08] border border-[#E1D0BA] dark:border-[#493223] rounded-2xl p-3.5 text-xs text-[#4A3222] dark:text-[#DFCBB4] whitespace-pre-line leading-relaxed">
             {fgCustomerMsg}
           </div>
-          <div className="flex justify-start">
-            <CopyButton text={fgCustomerMsg} label="کپی پیام راهنما برای مشتری" />
-          </div>
+          <CopyButton text={fgCustomerMsg} label="کپی پیام راهنما برای مشتری" fullWidth />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#F1EDE6]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#E6D8C5] dark:border-[#3E2A1D]">
             <div>
               <FieldLabel>جنسیت</FieldLabel>
               <SelectBox
@@ -401,18 +400,20 @@ export const SizingTools: React.FC<CommonProps> = ({
               </SelectBox>
             </div>
             <div>
-              <FieldLabel>طول پا (cm)</FieldLabel>
+              <FieldLabel>طول پا</FieldLabel>
               <InputBox
                 data-k="len"
+                unit="cm"
                 value={fgLen}
                 onChange={(e) => setFgLen(e.target.value)}
                 placeholder="مثلاً ۲۶٫۵"
               />
             </div>
             <div>
-              <FieldLabel>عرض پا (اختیاری cm)</FieldLabel>
+              <FieldLabel>عرض پا (اختیاری)</FieldLabel>
               <InputBox
                 data-k="wid"
+                unit="cm"
                 value={fgWidth}
                 onChange={(e) => setFgWidth(e.target.value)}
                 placeholder="مثلاً ۹٫۸"
@@ -422,27 +423,26 @@ export const SizingTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!fgMatch ? (
-              <p className="text-[#78716C]">طول پای مشتری را وارد کنید تا سایز پیشنهادی نمایش داده شود.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                طول پای مشتری را وارد کنید تا سایز پیشنهادی نمایش داده شود.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[#78716C]">سایز پیشنهادی:</span>
-                  <span className="font-bold text-[#5C2D12] dark:text-[#E59866]">
+                <div className="flex justify-between items-center">
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">سایز پیشنهادی:</span>
+                  <span className="font-extrabold text-lg text-[#5C2D12] dark:text-[#F9D896]">
                     EU {fmtDecimal(fgMatch.eu, 1)} (طول {fmtDecimal(fgMatch.cm, 1)} cm)
                   </span>
                 </div>
                 {fgWide && (
-                  <p className="text-xs text-amber-800">
+                  <p className="text-xs text-[#92400E] dark:text-amber-300">
                     چون عرض پا پهن‌تر از معمول است، یک سایز بزرگ‌تر انتخاب کنید.
                   </p>
                 )}
-                <p className="text-xs text-[#57534E]">
-                  نکته مهم برای مشتری: بین دو سایز → همیشه سایز بزرگ‌تر را انتخاب کنید.
-                </p>
               </div>
             )}
           </OutputBox>
-          <SizeWarning />
+          <SizeWarning customText="بین دو سایز، همیشه سایز بزرگ‌تر را برای راحتی پنجه انتخاب کنید." />
         </ToolCard>
       )}
 
@@ -451,64 +451,68 @@ export const SizingTools: React.FC<CommonProps> = ({
           id="belt"
           title="سایز کمربند"
           icon="🪢"
+          skin="cream"
           isFav={isFav('belt')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('beltTbl')}
           onClear={() => setBeltVal('')}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <FieldLabel>مبنای محاسبه</FieldLabel>
-              <SelectBox
-                value={beltMode}
-                onChange={(e) => setBeltMode(e.target.value as 'waist' | 'pant')}
-              >
-                <option value="waist">دور کمر (سانتی‌متر)</option>
-                <option value="pant">سایز شلوار (اینچ، مثلاً ۳۲)</option>
-              </SelectBox>
-            </div>
-            <div>
-              <FieldLabel>{beltMode === 'waist' ? 'دور کمر (cm)' : 'سایز شلوار (اینچ)'}</FieldLabel>
-              <InputBox
-                data-k="w"
-                value={beltVal}
-                onChange={(e) => setBeltVal(e.target.value)}
-                placeholder={beltMode === 'waist' ? 'مثلاً ۹۲' : 'مثلاً ۳۴'}
-              />
-            </div>
+          <SegmentedToggle
+            value={beltMode}
+            onChange={(v) => setBeltMode(v as 'waist' | 'pant')}
+            options={[
+              { value: 'waist', label: 'دور کمر (cm)' },
+              { value: 'pant', label: 'سایز شلوار (اینچ)' },
+            ]}
+          />
+          <div>
+            <FieldLabel>{beltMode === 'waist' ? 'دور کمر' : 'سایز شلوار'}</FieldLabel>
+            <InputBox
+              data-k="w"
+              unit={beltMode === 'waist' ? 'cm' : 'اینچ'}
+              value={beltVal}
+              onChange={(e) => setBeltVal(e.target.value)}
+              placeholder={beltMode === 'waist' ? 'مثلاً ۹۲' : 'مثلاً ۳۴'}
+            />
           </div>
 
           <OutputBox>
             {!beltRes ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
-              <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[#78716C]">سایز کمربند پیشنهادی:</span>
-                  <span className="font-bold text-[#5C2D12] dark:text-[#E59866] text-base">
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <span className="text-[#7D6652] dark:text-[#B9A48E]">سایز کمربند پیشنهادی:</span>
+                  </div>
+                  <span className="font-extrabold text-xl text-[#5C2D12] dark:text-[#F9D896]">
                     سایز {toFaDigits(beltRes.beltSize)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-[#78716C]">فاصله سگک تا سوراخ مرکزی:</span>
-                  <span className="font-medium">{beltRes.idealCenter}</span>
+                <div className="flex justify-between text-xs pt-1.5 border-t border-[#E6D8C5] dark:border-[#3E2A1D]">
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">فاصله سگک تا سوراخ مرکزی:</span>
+                  <span className="font-semibold">{beltRes.idealCenter}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-[#78716C]">معادل سایز شلوار:</span>
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">معادل سایز شلوار:</span>
                   <span>{beltRes.pantSize}</span>
                 </div>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                beltRes
-                  ? `سایز کمربند پیشنهادی: ${toFaDigits(beltRes.beltSize)} (فاصله تا سوراخ مرکزی: ${beltRes.idealCenter})`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            label="کپی پیام برای مشتری"
+            text={
+              beltRes
+                ? `سایز کمربند پیشنهادی: ${toFaDigits(beltRes.beltSize)} (فاصله تا سوراخ مرکزی: ${beltRes.idealCenter})`
+                : ''
+            }
+          />
           <SizeWarning />
         </ToolCard>
       )}
@@ -518,59 +522,58 @@ export const SizingTools: React.FC<CommonProps> = ({
           id="glove"
           title="سایز دستکش"
           icon="🧤"
+          skin="cream"
           isFav={isFav('glove')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('gloveTbl')}
           onClear={() => setGloveVal('')}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <FieldLabel>روش اندازه‌گیری</FieldLabel>
-              <SelectBox
-                value={gloveMode}
-                onChange={(e) => setGloveMode(e.target.value as 'palm' | 'finger')}
-              >
-                <option value="palm">دور کف دست بدون شست (cm)</option>
-                <option value="finger">طول انگشت وسط (cm)</option>
-              </SelectBox>
-            </div>
-            <div>
-              <FieldLabel>اندازه (cm)</FieldLabel>
-              <InputBox
-                data-k="g"
-                value={gloveVal}
-                onChange={(e) => setGloveVal(e.target.value)}
-                placeholder={gloveMode === 'palm' ? 'مثلاً ۲۱' : 'مثلاً ۸٫۵'}
-              />
-            </div>
+          <SegmentedToggle
+            value={gloveMode}
+            onChange={(v) => setGloveMode(v as 'palm' | 'finger')}
+            options={[
+              { value: 'palm', label: 'دور کف دست (cm)' },
+              { value: 'finger', label: 'طول انگشت وسط (cm)' },
+            ]}
+          />
+          <div>
+            <FieldLabel>اندازه</FieldLabel>
+            <InputBox
+              data-k="g"
+              unit="cm"
+              value={gloveVal}
+              onChange={(e) => setGloveVal(e.target.value)}
+              placeholder={gloveMode === 'palm' ? 'مثلاً ۲۱' : 'مثلاً ۸٫۵'}
+            />
           </div>
 
           <OutputBox>
             {!gloveMatch ? (
-              <p className="text-[#78716C]">عدد را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between items-baseline">
-                  <span className="text-[#78716C]">سایز پیشنهادی:</span>
-                  <span className="font-bold text-[#5C2D12] dark:text-[#E59866] text-base">
-                    {gloveMatch.label} (سایز عددی {gloveMatch.numSize})
+                <div className="flex justify-between items-center">
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">سایز پیشنهادی:</span>
+                  <span className="font-extrabold text-lg text-[#5C2D12] dark:text-[#F9D896]">
+                    {gloveMatch.label} (عددی {gloveMatch.numSize})
                   </span>
                 </div>
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-[#6E553E] dark:text-[#C7B095]">
                   نکته چرم: دستکش چرم طبیعی بعد از چند بار استفاده کمی جا باز می‌کند و قالب دست می‌شود.
                 </p>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                gloveMatch
-                  ? `سایز دستکش پیشنهادی: ${gloveMatch.label} (معادل عددی ${gloveMatch.numSize})`
-                  : ''
-              }
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            label="کپی پیام برای مشتری"
+            text={
+              gloveMatch
+                ? `سایز دستکش پیشنهادی: ${gloveMatch.label} (معادل عددی ${gloveMatch.numSize})`
+                : ''
+            }
+          />
           <SizeWarning />
         </ToolCard>
       )}
@@ -580,8 +583,10 @@ export const SizingTools: React.FC<CommonProps> = ({
           id="bag"
           title="ابعاد کیف و جا شدن لپ‌تاپ"
           icon="💼"
+          skin="cream"
           isFav={isFav('bag')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('bagDev')}
           editLabel="جدول دستگاه‌ها"
           onClear={() => {
@@ -592,16 +597,16 @@ export const SizingTools: React.FC<CommonProps> = ({
         >
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <FieldLabel>طول کیف (cm)</FieldLabel>
-              <InputBox value={bagL} onChange={(e) => setBagL(e.target.value)} placeholder="۳۸" />
+              <FieldLabel>طول کیف</FieldLabel>
+              <InputBox unit="cm" value={bagL} onChange={(e) => setBagL(e.target.value)} placeholder="۳۸" />
             </div>
             <div>
-              <FieldLabel>ارتفاع/عرض (cm)</FieldLabel>
-              <InputBox value={bagW} onChange={(e) => setBagW(e.target.value)} placeholder="۲۷" />
+              <FieldLabel>ارتفاع/عرض</FieldLabel>
+              <InputBox unit="cm" value={bagW} onChange={(e) => setBagW(e.target.value)} placeholder="۲۷" />
             </div>
             <div>
-              <FieldLabel>ضخامت (cm)</FieldLabel>
-              <InputBox value={bagT} onChange={(e) => setBagT(e.target.value)} placeholder="۶" />
+              <FieldLabel>ضخامت</FieldLabel>
+              <InputBox unit="cm" value={bagT} onChange={(e) => setBagT(e.target.value)} placeholder="۶" />
             </div>
           </div>
           <div>
@@ -609,7 +614,8 @@ export const SizingTools: React.FC<CommonProps> = ({
             <SelectBox value={bagDevId} onChange={(e) => setBagDevId(e.target.value)}>
               {settings.bagDev.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({fmtDecimal(d.length, 1)} × {fmtDecimal(d.width, 1)} × {fmtDecimal(d.thickness, 1)} cm)
+                  {d.name} ({fmtDecimal(d.length, 1)} × {fmtDecimal(d.width, 1)} ×{' '}
+                  {fmtDecimal(d.thickness, 1)} cm)
                 </option>
               ))}
               <option value="custom">ابعاد دلخواه...</option>
@@ -625,22 +631,25 @@ export const SizingTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!bagReady ? (
-              <p className="text-[#78716C]">طول و عرض داخلی کیف را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                طول و عرض داخلی کیف را وارد کنید.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
-                <p className="font-bold text-[#5C2D12] dark:text-[#E59866]">{bagStatus}</p>
-                <p className="text-xs text-[#57534E]">{bagDetail}</p>
-                <p className="text-xs text-[#78716C]">
+                <p className="font-extrabold text-[#5C2D12] dark:text-[#F9D896]">{bagStatus}</p>
+                <p className="text-xs text-[#6E553E] dark:text-[#C7B095]">{bagDetail}</p>
+                <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                   حداقل ۱ تا ۲ سانتی‌متر فضای حاشیه برای زیپ و انحنای چرم در نظر گرفته شده است.
                 </p>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={bagReady && selectedDev ? `${selectedDev.name} در این کیف: ${bagStatus}\n${bagDetail}` : ''}
-            />
-          </div>
+          <CopyButton
+            fullWidth
+            text={
+              bagReady && selectedDev ? `${selectedDev.name} در این کیف: ${bagStatus}\n${bagDetail}` : ''
+            }
+          />
         </ToolCard>
       )}
     </div>

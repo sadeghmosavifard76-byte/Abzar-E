@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { JacketRow, PantsRow, SettingsState } from '../../data/defaults';
 import { fmtDecimal, parseNum, toFaDigits } from '../../utils/persian';
 import {
@@ -6,6 +7,7 @@ import {
   FieldLabel,
   InputBox,
   OutputBox,
+  SegmentedToggle,
   SelectBox,
   SizeWarning,
   ToolCard,
@@ -19,6 +21,7 @@ interface CommonProps {
   onOpenTable: (key: EditableTableKey) => void;
   canSee: (id: string) => boolean;
   visibleIds: Set<string>;
+  onBack?: () => void;
 }
 
 export const GarmentTools: React.FC<CommonProps> = ({
@@ -28,8 +31,8 @@ export const GarmentTools: React.FC<CommonProps> = ({
   onOpenTable,
   canSee,
   visibleIds,
+  onBack,
 }) => {
-  // 1. jacket
   const [jGender, setJGender] = useState<'men' | 'women'>('men');
   const [jChest, setJChest] = useState('');
   const [jWaist, setJWaist] = useState('');
@@ -38,7 +41,6 @@ export const GarmentTools: React.FC<CommonProps> = ({
   const [jLining, setJLining] = useState(false);
   const [jLeather, setJLeather] = useState<'soft' | 'thick'>('soft');
 
-  // 2. garment compare
   const [cChest, setCChest] = useState('');
   const [cLen, setCLen] = useState('');
   const [cSleeve, setCSleeve] = useState('');
@@ -48,7 +50,6 @@ export const GarmentTools: React.FC<CommonProps> = ({
   const [sSleeve, setSSleeve] = useState('');
   const [sShoulder, setSShoulder] = useState('');
 
-  // 3. pants & skirt
   const [pType, setPType] = useState<'pants' | 'skirt'>('pants');
   const [pGender, setPGender] = useState<'men' | 'women'>('men');
   const [pWaist, setPWaist] = useState('');
@@ -56,10 +57,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
   const [pInseam, setPInseam] = useState('');
   const [skirtLen, setSkirtLen] = useState<'above' | 'below' | 'long'>('below');
 
-  // 4. fitchat
   const [fcName, setFcName] = useState('');
 
-  // --- Jacket logic ---
+  // Jacket logic
   const chestN = parseNum(jChest);
   const waistN = parseNum(jWaist);
   const heightN = parseNum(jHeight);
@@ -72,12 +72,10 @@ export const GarmentTools: React.FC<CommonProps> = ({
 
   if (Number.isFinite(chestN) && chestN > 0 && jRows.length > 0) {
     const reasons: string[] = [];
-    // Find row index by chest
     let idx = jRows.findIndex((r) => chestN >= r.chestMin && chestN <= r.chestMax);
     let onGapBoundary = false;
 
     if (idx === -1) {
-      // Check if between two rows (e.g. women 82..84 -> pick larger row!)
       const nextBiggerIdx = jRows.findIndex((r) => chestN < r.chestMin);
       if (nextBiggerIdx === 0) {
         idx = 0;
@@ -89,7 +87,6 @@ export const GarmentTools: React.FC<CommonProps> = ({
       }
     }
 
-    // Check women's waist if provided
     if (Number.isFinite(waistN) && waistN > 0 && jGender === 'women') {
       const waistIdx = jRows.findIndex(
         (r) => r.waistMax !== undefined && waistN <= r.waistMax
@@ -105,7 +102,6 @@ export const GarmentTools: React.FC<CommonProps> = ({
       reasons.push('دور سینه روی مرز بین دو سایز قرار دارد؛ سایز بزرگ‌تر پیشنهاد شد.');
     }
 
-    // Check thick underlayer or thick lining
     if (jLayer === 'sweater') {
       if (idx < jRows.length - 1) idx += 1;
       reasons.push('به‌دلیل پوشیدن سویشرت یا ژاکت ضخیم زیر کت، یک سایز بزرگ‌تر در نظر گرفته شد.');
@@ -128,16 +124,16 @@ export const GarmentTools: React.FC<CommonProps> = ({
     };
   }
 
-  // --- Garment comparison logic ---
+  // Garment comparison
   const compParts = [
-    { label: 'پهنای سینه (تخت زیر بغل تا زیر بغل)', c: parseNum(cChest), s: parseNum(sChest), tol: 1.5 },
+    { label: 'پهنای سینه (تخت زیر بغل)', c: parseNum(cChest), s: parseNum(sChest), tol: 1.5 },
     { label: 'قد کت (از سرشانه)', c: parseNum(cLen), s: parseNum(sLen), tol: 2 },
     { label: 'قد آستین', c: parseNum(cSleeve), s: parseNum(sSleeve), tol: 1.5 },
     { label: 'پهنای شانه', c: parseNum(cShoulder), s: parseNum(sShoulder), tol: 1 },
   ];
   const hasAnyComp = compParts.some((p) => Number.isFinite(p.c) && Number.isFinite(p.s));
 
-  // --- Pants logic ---
+  // Pants
   const pwN = parseNum(pWaist);
   const phN = parseNum(pHip);
   const piN = parseNum(pInseam);
@@ -162,19 +158,20 @@ export const GarmentTools: React.FC<CommonProps> = ({
     pResult = { row: pRows[Math.max(wIdx, hIdx)], byHip, note };
   }
 
-  // --- fitchat ---
   const cleanName = fcName.trim();
   const fcMsg = `${cleanName ? `سلام ${cleanName} عزیز،\n` : 'سلام وقت‌بخیر،\n'}برای انتخاب دقیق سایز، لطفاً این ۴ اندازه را بفرستید:\n۱) دور سینه (cm)\n۲) دور کمر (cm)\n۳) قد لباس (cm)\n۴) قد آستین (cm)\n\nلطفاً اندازه را روی لباس زیر/نازک بگیرید، نه روی لباس ضخیم.`;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {visibleIds.has('jacket') && canSee('jacket') && (
         <ToolCard
           id="jacket"
-          title="سایز کت، ژاکت و پالتوی چرم"
+          title="سایز کت چرم"
           icon="🧥"
+          skin="cream"
           isFav={isFav('jacket')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('jacketTbl')}
           onClear={() => {
             setJChest('');
@@ -184,54 +181,48 @@ export const GarmentTools: React.FC<CommonProps> = ({
             setJLining(false);
           }}
         >
+          <div>
+            <FieldLabel>جنسیت</FieldLabel>
+            <SegmentedToggle
+              value={jGender}
+              onChange={(v) => setJGender(v as 'men' | 'women')}
+              options={[
+                { value: 'men', label: 'مردانه' },
+                { value: 'women', label: 'زنانه' },
+              ]}
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <FieldLabel>جنسیت</FieldLabel>
-              <SelectBox
-                value={jGender}
-                onChange={(e) => setJGender(e.target.value as 'men' | 'women')}
-              >
-                <option value="men">مردانه</option>
-                <option value="women">زنانه</option>
-              </SelectBox>
-            </div>
-            <div>
-              <FieldLabel>دور سینه (cm)</FieldLabel>
+              <FieldLabel>دور سینه (سانتی‌متر)</FieldLabel>
               <InputBox
                 data-k="chest"
+                unit="cm"
                 value={jChest}
                 onChange={(e) => setJChest(e.target.value)}
-                placeholder="مثلاً ۱۰۰"
+                placeholder="مثلاً ۱۰۲"
               />
             </div>
             <div>
-              <FieldLabel>دور کمر (اختیاری - cm)</FieldLabel>
+              <FieldLabel>دور کمر (اختیاری)</FieldLabel>
               <InputBox
                 data-k="waist"
+                unit="cm"
                 value={jWaist}
                 onChange={(e) => setJWaist(e.target.value)}
-                placeholder="اختیاری"
+                placeholder="مثلاً ۹۰"
               />
             </div>
             <div>
-              <FieldLabel>قد (اختیاری - cm)</FieldLabel>
+              <FieldLabel>قد (اختیاری)</FieldLabel>
               <InputBox
                 data-k="height"
+                unit="cm"
                 value={jHeight}
                 onChange={(e) => setJHeight(e.target.value)}
                 placeholder="مثلاً ۱۷۸"
               />
-            </div>
-            <div>
-              <FieldLabel>چقدر زیرش لباس می‌پوشید؟</FieldLabel>
-              <SelectBox
-                value={jLayer}
-                onChange={(e) => setJLayer(e.target.value as 'tshirt' | 'shirt' | 'sweater')}
-              >
-                <option value="tshirt">فقط تی‌شرت</option>
-                <option value="shirt">پیراهن و ژاکت نازک</option>
-                <option value="sweater">سویشرت یا ژاکت ضخیم</option>
-              </SelectBox>
             </div>
             <div>
               <FieldLabel>نوع چرم</FieldLabel>
@@ -245,56 +236,81 @@ export const GarmentTools: React.FC<CommonProps> = ({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-[#44403C] dark:text-[#C4BDB5] cursor-pointer min-h-[38px]">
+          <div>
+            <FieldLabel>چه چیزی زیرش می‌پوشید؟</FieldLabel>
+            <SelectBox
+              value={jLayer}
+              onChange={(e) => setJLayer(e.target.value as 'tshirt' | 'shirt' | 'sweater')}
+            >
+              <option value="tshirt">فقط تی‌شرت</option>
+              <option value="shirt">پیراهن نازک</option>
+              <option value="sweater">سویشرت یا ژاکت ضخیم</option>
+            </SelectBox>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-sm text-[#4A3222] dark:text-[#DFCBB4] cursor-pointer min-h-[38px]">
             <input
               type="checkbox"
               checked={jLining}
               onChange={(e) => setJLining(e.target.checked)}
-              className="w-5 h-5 accent-[#7C3F1D] rounded"
+              className="w-5 h-5 accent-[#B67322] rounded"
             />
             <span>آستر ضخیم / پشمی دارد (یک سایز بزرگ‌تر)</span>
           </label>
 
           <OutputBox>
             {!jResult ? (
-              <p className="text-[#78716C] dark:text-[#A8A29E]">دور سینه را به سانتی‌متر وارد کنید.</p>
+              <p className="text-center text-xs sm:text-sm text-[#856E58] dark:text-[#B9A48E] py-1">
+                دور سینه را به سانتی‌متر وارد کنید.
+              </p>
             ) : (
-              <div className="space-y-2">
-                <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">سایز پیشنهادی:</span>
-                  <span className="text-lg font-bold text-[#5C2D12] dark:text-[#E59866]">
-                    EU {toFaDigits(jResult.row.eu)} / {jResult.row.letter}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs text-[#7D6652] dark:text-[#B9A48E] block">
+                        سایز پیشنهادی:
+                      </span>
+                      <span className="text-xl font-extrabold text-[#24150D] dark:text-[#F9D896]">
+                        {toFaDigits(jResult.row.eu)} ({jResult.row.letter})
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-xs px-2.5 py-1 rounded-lg bg-[#F2E6D5] dark:bg-[#2B1C13] text-[#5C3618] dark:text-[#E8BC70] font-medium">
+                    سینه {toFaDigits(jResult.row.chestMin)}–{toFaDigits(jResult.row.chestMax)} cm
                   </span>
                 </div>
-                <div className="text-xs text-[#78716C] dark:text-[#A8A29E]">
-                  بازه دور سینه این سایز: {toFaDigits(jResult.row.chestMin)} تا{' '}
-                  {toFaDigits(jResult.row.chestMax)} سانتی‌متر
-                </div>
                 {jResult.reasons.length > 0 && (
-                  <ul className="text-xs text-[#5C2D12] dark:text-[#E59866] bg-[#F5EFE6] dark:bg-[#26221F] rounded-lg p-2.5 space-y-1 list-disc list-inside">
+                  <ul className="text-xs text-[#5B3510] dark:text-[#E8BC70] bg-[#F5EBDC] dark:bg-[#2B1C13] rounded-xl p-2.5 space-y-1 list-disc list-inside">
                     {jResult.reasons.map((r, i) => (
                       <li key={i}>{r}</li>
                     ))}
                   </ul>
                 )}
-                <p className="text-xs text-[#57534E] dark:text-[#C4BDB5]">
-                  {jLeather === 'soft'
-                    ? 'چرم طبیعی نرم (گوسفندی و بزی) فقط ۱ تا ۲ سانتی‌متر جا باز می‌کند.'
-                    : 'چرم گاوی و ضخیم‌تر سخت‌تر است و باز نمی‌شود؛ آزادی کافی را لحاظ کنید.'}
-                </p>
               </div>
             )}
           </OutputBox>
-          <div>
-            <CopyButton
-              text={
-                jResult
-                  ? `سایز پیشنهادی کت چرم: EU ${toFaDigits(jResult.row.eu)} (${jResult.row.letter})`
-                  : ''
-              }
-            />
-          </div>
-          <SizeWarning />
+
+          <SizeWarning
+            customText={
+              jLeather === 'soft'
+                ? 'چرم کش نمی‌آید (فقط ۱ تا ۲ سانتی‌متر جا باز می‌کند): اگر زیرپوش ضخیم دارید یک سایز بزرگ‌تر.'
+                : 'چرم گاوی ضخیم باز نمی‌شود: حتماً با لباس زیر تست‌شده مقایسه کنید.'
+            }
+          />
+
+          <CopyButton
+            fullWidth
+            label="کپی پیام برای مشتری"
+            text={
+              jResult
+                ? `سایز پیشنهادی کت چرم: EU ${toFaDigits(jResult.row.eu)} (${jResult.row.letter})`
+                : ''
+            }
+          />
         </ToolCard>
       )}
 
@@ -303,8 +319,10 @@ export const GarmentTools: React.FC<CommonProps> = ({
           id="garment"
           title="چک‌کردن اندازه‌ی لباس با اندازه‌ی همین لباس"
           icon="📐"
+          skin="cream"
           isFav={isFav('garment')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => {
             setCChest('');
             setCLen('');
@@ -316,10 +334,10 @@ export const GarmentTools: React.FC<CommonProps> = ({
             setSShoulder('');
           }}
         >
-          <p className="text-xs text-[#78716C]">
+          <p className="text-xs text-[#7D6652] dark:text-[#C7B095]">
             دقیق‌ترین روش کاهش مرجوعی: اندازه‌ی کتِ خوش‌تنِ مشتری را روی زمین پهن کنید و با مدل فروشگاه مقایسه کنید.
           </p>
-          <div className="grid grid-cols-12 gap-2 text-xs font-medium text-[#78716C] pt-1">
+          <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-[#6E553E] dark:text-[#D5C0A7] pt-1">
             <span className="col-span-4">بخش (cm)</span>
             <span className="col-span-4">کت مشتری</span>
             <span className="col-span-4">مدل فروشگاه</span>
@@ -331,7 +349,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
             { label: 'پهنای شانه', cv: cShoulder, sc: setCShoulder, sv: sShoulder, ss: setSShoulder, ph: '۴۶' },
           ].map((row) => (
             <div key={row.label} className="grid grid-cols-12 gap-2 items-center">
-              <span className="col-span-4 text-xs font-medium text-[#1C1917] dark:text-[#F5F2EC]">{row.label}</span>
+              <span className="col-span-4 text-xs font-medium text-[#24150D] dark:text-[#FAF2E6]">
+                {row.label}
+              </span>
               <div className="col-span-4">
                 <InputBox
                   value={row.cv}
@@ -351,7 +371,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!hasAnyComp ? (
-              <p className="text-[#78716C]">حداقل یک اندازه را در هر دو ستون وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                حداقل یک اندازه را در هر دو ستون وارد کنید.
+              </p>
             ) : (
               <div className="space-y-2 text-xs sm:text-sm">
                 {compParts.map((p) => {
@@ -359,21 +381,24 @@ export const GarmentTools: React.FC<CommonProps> = ({
                   const diff = p.s - p.c;
                   const status =
                     Math.abs(diff) <= p.tol
-                      ? { txt: 'مناسب', cls: 'text-emerald-700' }
+                      ? { txt: 'مناسب', cls: 'text-emerald-700 dark:text-emerald-400' }
                       : diff < 0
-                      ? { txt: 'تنگ / کوتاه‌تر', cls: 'text-red-700' }
-                      : { txt: 'گشاد / بلندتر', cls: 'text-amber-700' };
+                      ? { txt: 'تنگ / کوتاه‌تر', cls: 'text-red-700 dark:text-red-400' }
+                      : { txt: 'گشاد / بلندتر', cls: 'text-amber-700 dark:text-amber-300' };
                   return (
-                    <div key={p.label} className="flex justify-between items-center border-b border-[#E7E2DA] last:border-0 pb-1.5">
+                    <div
+                      key={p.label}
+                      className="flex justify-between items-center border-b border-[#E6D8C5] dark:border-[#3E2A1D] last:border-0 pb-1.5"
+                    >
                       <span>{p.label}:</span>
-                      <span className={`font-semibold ${status.cls}`}>
+                      <span className={`font-bold ${status.cls}`}>
                         {diff > 0 ? `+${fmtDecimal(diff, 1)}` : fmtDecimal(diff, 1)} cm ({status.txt})
                       </span>
                     </div>
                   );
                 })}
                 {(Number.isFinite(parseNum(cChest)) || Number.isFinite(parseNum(sChest))) && (
-                  <p className="text-xs text-[#5C2D12] dark:text-[#E59866] pt-1">
+                  <p className="text-xs text-[#6B3F1A] dark:text-[#E8BC70] pt-1">
                     نکته: سینه‌ی تخت را در ۲ ضرب کن تا دور سینه به دست بیاید
                     {Number.isFinite(parseNum(sChest))
                       ? ` (دور سینه مدل فروشگاه: ${fmtDecimal(parseNum(sChest) * 2, 1)} سانتی‌متر)`
@@ -392,8 +417,10 @@ export const GarmentTools: React.FC<CommonProps> = ({
           id="pants"
           title="شلوار و دامن چرم"
           icon="👖"
+          skin="cream"
           isFav={isFav('pants')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onEditTable={() => onOpenTable('pantsTbl')}
           onClear={() => {
             setPWaist('');
@@ -401,30 +428,14 @@ export const GarmentTools: React.FC<CommonProps> = ({
             setPInseam('');
           }}
         >
-          <div className="flex gap-1 bg-[#FAF8F5] dark:bg-[#141210] p-1 rounded-lg border border-[#E7E2DA] dark:border-[#2E2925]">
-            <button
-              type="button"
-              onClick={() => setPType('pants')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                pType === 'pants'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              شلوار چرم
-            </button>
-            <button
-              type="button"
-              onClick={() => setPType('skirt')}
-              className={`flex-1 min-h-[40px] text-xs font-medium rounded-md ${
-                pType === 'skirt'
-                  ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                  : 'text-[#78716C] dark:text-[#A8A29E]'
-              }`}
-            >
-              دامن چرم (زنانه)
-            </button>
-          </div>
+          <SegmentedToggle
+            value={pType}
+            onChange={(v) => setPType(v as 'pants' | 'skirt')}
+            options={[
+              { value: 'pants', label: 'شلوار چرم' },
+              { value: 'skirt', label: 'دامن چرم (زنانه)' },
+            ]}
+          />
 
           <div className="grid grid-cols-2 gap-2.5">
             {pType === 'pants' && (
@@ -442,6 +453,7 @@ export const GarmentTools: React.FC<CommonProps> = ({
             <div>
               <FieldLabel>دور کمر (cm)</FieldLabel>
               <InputBox
+                unit="cm"
                 value={pWaist}
                 onChange={(e) => setPWaist(e.target.value)}
                 placeholder="مثلاً ۸۲"
@@ -450,6 +462,7 @@ export const GarmentTools: React.FC<CommonProps> = ({
             <div>
               <FieldLabel>دور باسن (cm)</FieldLabel>
               <InputBox
+                unit="cm"
                 value={pHip}
                 onChange={(e) => setPHip(e.target.value)}
                 placeholder="مثلاً ۱۰۲"
@@ -457,8 +470,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
             </div>
             {pType === 'pants' ? (
               <div>
-                <FieldLabel>قد داخل پا - Inseam (cm)</FieldLabel>
+                <FieldLabel>قد داخل پا - Inseam</FieldLabel>
                 <InputBox
+                  unit="cm"
                   value={pInseam}
                   onChange={(e) => setPInseam(e.target.value)}
                   placeholder="مثلاً ۸۰"
@@ -481,23 +495,25 @@ export const GarmentTools: React.FC<CommonProps> = ({
 
           <OutputBox>
             {!pResult ? (
-              <p className="text-[#78716C]">دور کمر و دور باسن را وارد کنید.</p>
+              <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
+                دور کمر و دور باسن را وارد کنید.
+              </p>
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-[#78716C]">سایز پیشنهادی:</span>
-                  <span className="font-bold text-[#5C2D12] dark:text-[#E59866]">
+                  <span className="text-[#7D6652] dark:text-[#B9A48E]">سایز پیشنهادی:</span>
+                  <span className="font-extrabold text-lg text-[#5C2D12] dark:text-[#F9D896]">
                     EU {toFaDigits(pResult.row.eu)} (اینچ {toFaDigits(pResult.row.inchSize)})
                   </span>
                 </div>
                 {pType === 'pants' && Number.isFinite(piN) && piN > 0 && (
-                  <div className="text-xs text-[#57534E]">
+                  <div className="text-xs text-[#6E553E] dark:text-[#C7B095]">
                     قد داخل پای استاندارد این سایز: {toFaDigits(pResult.row.inseam)} cm (تفاوت شما:{' '}
                     {fmtDecimal(piN - pResult.row.inseam, 1)} cm)
                   </div>
                 )}
                 {pType === 'skirt' && (
-                  <p className="text-xs text-[#57534E]">
+                  <p className="text-xs text-[#6E553E] dark:text-[#C7B095]">
                     طول انتخابی دامن:{' '}
                     {skirtLen === 'above'
                       ? 'بالای زانو (مناسب استایل روزمره و اسپرت)'
@@ -507,7 +523,7 @@ export const GarmentTools: React.FC<CommonProps> = ({
                   </p>
                 )}
                 {pResult.byHip && (
-                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  <p className="text-xs text-[#5B3510] dark:text-[#F0C87D] bg-[#FCEAC6] dark:bg-[#2F2010] border border-[#E7BC6C] rounded-xl p-2.5">
                     {pResult.note}
                   </p>
                 )}
@@ -523,8 +539,10 @@ export const GarmentTools: React.FC<CommonProps> = ({
           id="fitchat"
           title="پیام آماده‌ی راهنمای سایز لباس"
           icon="💬"
+          skin="cream"
           isFav={isFav('fitchat')}
           onToggleFav={onToggleFav}
+          onBack={onBack}
           onClear={() => setFcName('')}
         >
           <div>
@@ -536,11 +554,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
             />
           </div>
           <OutputBox>
-            <p className="text-sm whitespace-pre-line leading-relaxed text-[#1C1917] dark:text-[#F5F2EC]">{fcMsg}</p>
+            <p className="text-sm whitespace-pre-line leading-relaxed">{fcMsg}</p>
           </OutputBox>
-          <div>
-            <CopyButton text={fcMsg} label="کپی متن پیام" />
-          </div>
+          <CopyButton text={fcMsg} label="کپی متن پیام" fullWidth />
         </ToolCard>
       )}
     </div>

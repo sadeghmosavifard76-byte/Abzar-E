@@ -1,96 +1,169 @@
-import React, { useState } from 'react';
-import { Star, RotateCcw, Copy, Check, SlidersHorizontal, AlertTriangle } from 'lucide-react';
+import React, { createContext, useContext, useState } from 'react';
+import {
+  Star,
+  Copy,
+  Check,
+  SlidersHorizontal,
+  AlertTriangle,
+  ChevronRight,
+  Trash2,
+} from 'lucide-react';
 import { copyText } from '../utils/persian';
+import { ToolHeroBanner, ToolSvgIcon } from './ToolVisuals';
+
+export type ToolSkin = 'leather' | 'cream';
+
+const ToolSkinContext = createContext<ToolSkin>('cream');
+export const useToolSkin = () => useContext(ToolSkinContext);
+export const ToolSkinProvider: React.FC<{ skin: ToolSkin; children: React.ReactNode }> = ({
+  skin,
+  children,
+}) => <ToolSkinContext.Provider value={skin}>{children}</ToolSkinContext.Provider>;
 
 interface ToolCardProps {
   id: string;
   title: string;
   icon: string;
+  skin?: ToolSkin;
   wide?: boolean;
   isFav: boolean;
   onToggleFav: (id: string) => void;
   onClear: () => void;
   onEditTable?: () => void;
   editLabel?: string;
+  onBack?: () => void;
+  showHero?: boolean;
   children: React.ReactNode;
 }
 
 export const ToolCard: React.FC<ToolCardProps> = ({
   id,
   title,
-  icon,
+  skin = 'cream',
   wide,
   isFav,
   onToggleFav,
   onClear,
   onEditTable,
   editLabel = 'ویرایش جدول',
+  onBack,
+  showHero = true,
   children,
 }) => {
+  const isLeather = skin === 'leather';
+
   return (
-    <section
-      id={`tool-${id}`}
-      data-t={id}
-      className={`bg-white dark:bg-[#1C1917] border border-[#E7E2DA] dark:border-[#2E2925] rounded-xl p-4 sm:p-5 flex flex-col gap-3.5 transition-colors ${
-        wide ? 'lg:col-span-2' : ''
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2 border-b border-[#F1EDE6] dark:border-[#2E2925] pb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg shrink-0" aria-hidden="true">
-            {icon}
-          </span>
-          <h3 className="text-[15px] sm:text-base font-semibold text-[#1C1917] dark:text-[#F5F2EC] leading-snug">
-            {title}
-          </h3>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {onEditTable && (
+    <ToolSkinContext.Provider value={skin}>
+      <section
+        id={`tool-${id}`}
+        data-t={id}
+        className={`rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5 transition-colors overflow-hidden ${
+          isLeather
+            ? 'leather-surface leather-stitch text-[#FAF2E6]'
+            : 'bg-[#FAF5ED] dark:bg-[#1E130D] border border-[#E3D3BE] dark:border-[#493223] text-[#22150D] dark:text-[#FAF2E6] shadow-[0_10px_28px_-10px_rgba(48,26,12,0.16)]'
+        } ${wide ? 'lg:col-span-2' : ''}`}
+      >
+        {/* Mockup Top Bar: Right Back / Title / Left Utility Icon & Star */}
+        <div
+          className={`flex items-center justify-between gap-2 pb-2.5 border-b ${
+            isLeather
+              ? 'border-[#4D3423]/70'
+              : 'border-[#E6D8C5] dark:border-[#3E2A1D]'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="بازگشت به ابزارها"
+                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                  isLeather
+                    ? 'hover:bg-[#3A2519] text-[#E6B86A]'
+                    : 'hover:bg-[#EFE4D4] dark:hover:bg-[#2B1C13] text-[#4E2F1B] dark:text-[#E6B86A]'
+                }`}
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#3A2519] to-[#1D110A] border border-[#C88E3C]/40 flex items-center justify-center shrink-0">
+              <ToolSvgIcon id={id} className="w-5 h-5" />
+            </div>
+            <h3
+              className={`text-base sm:text-lg font-bold leading-snug truncate ${
+                isLeather
+                  ? 'text-[#F8EBD7]'
+                  : 'text-[#24150D] dark:text-[#F8EBD7]'
+              }`}
+            >
+              {title}
+            </h3>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {onEditTable && (
+              <button
+                type="button"
+                onClick={onEditTable}
+                title={editLabel}
+                className={`min-h-[40px] px-2.5 text-xs font-medium rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  isLeather
+                    ? 'bg-[#2C1C12] border border-[#5B3D28] text-[#E8BC70] hover:bg-[#3A2518]'
+                    : 'bg-[#F2E7D8] dark:bg-[#2C1C12] border border-[#DEC9AE] dark:border-[#4C3424] text-[#5C3317] dark:text-[#E8BC70] hover:bg-[#EBDCC7]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{editLabel}</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={onEditTable}
-              title={editLabel}
-              className="min-h-[40px] px-2.5 text-xs font-medium text-[#7C3F1D] dark:text-[#E59866] hover:bg-[#FAF5F0] dark:hover:bg-[#2A2420] rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap"
+              onClick={() => onToggleFav(id)}
+              title={isFav ? 'حذف از برگزیده‌ها' : 'افزودن به برگزیده‌ها'}
+              aria-label={isFav ? 'حذف از برگزیده‌ها' : 'افزودن به برگزیده‌ها'}
+              className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors ${
+                isFav
+                  ? 'text-[#E8B763] bg-[#E8B763]/15 border border-[#E8B763]/40'
+                  : isLeather
+                  ? 'text-[#B59F89] hover:text-[#E8B763] hover:bg-[#2F1E14]'
+                  : 'text-[#9C8874] hover:text-[#C5832B] hover:bg-[#EFE4D4] dark:hover:bg-[#2C1C12]'
+              }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{editLabel}</span>
+              <Star className={`w-4 h-4 ${isFav ? 'fill-[#E8B763]' : ''}`} />
             </button>
-          )}
+          </div>
+        </div>
+
+        {showHero && <ToolHeroBanner toolId={id} dark={isLeather} />}
+
+        <div className="flex flex-col gap-3">{children}</div>
+
+        {/* Bottom Secondary Clear Button matching mockup Screen 2 */}
+        <div className="pt-1">
           <button
             type="button"
             onClick={onClear}
-            title="پاک‌کردن ورودی‌ها"
-            className="min-h-[40px] min-w-[40px] px-2 text-xs text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#F5F2EC] hover:bg-[#FAF8F5] dark:hover:bg-[#2A2420] rounded-lg flex items-center justify-center gap-1 transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">پاک‌کردن</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleFav(id)}
-            title={isFav ? 'حذف از برگزیده‌ها' : 'افزودن به برگزیده‌ها'}
-            aria-label={isFav ? 'حذف از برگزیده‌ها' : 'افزودن به برگزیده‌ها'}
-            className={`min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center transition-colors ${
-              isFav
-                ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-950'
-                : 'text-[#A8A29E] hover:text-amber-500 hover:bg-[#FAF8F5] dark:hover:bg-[#2A2420]'
+            className={`w-full min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+              isLeather
+                ? 'bg-[#170E09]/90 border border-[#5B3E28] text-[#E5D3BC] hover:bg-[#25170F]'
+                : 'bg-[#F3E9DB] dark:bg-[#281A11] border border-[#DECBAE] dark:border-[#493223] text-[#5B3A23] dark:text-[#DFCBB4] hover:bg-[#EADBC7] dark:hover:bg-[#332116]'
             }`}
           >
-            <Star className={`w-4 h-4 ${isFav ? 'fill-amber-400' : ''}`} />
+            <Trash2 className="w-4 h-4" />
+            <span>پاک کردن</span>
           </button>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-3">{children}</div>
-    </section>
+      </section>
+    </ToolSkinContext.Provider>
   );
 };
 
-export const CopyButton: React.FC<{ text: string; label?: string; className?: string }> = ({
-  text,
-  label = 'کپی نتیجه',
-  className = '',
-}) => {
+export const CopyButton: React.FC<{
+  text: string;
+  label?: string;
+  className?: string;
+  fullWidth?: boolean;
+}> = ({ text, label = 'کپی نتیجه', className = '', fullWidth = false }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -107,10 +180,10 @@ export const CopyButton: React.FC<{ text: string; label?: string; className?: st
       type="button"
       onClick={handleCopy}
       disabled={!text}
-      className={`min-h-[42px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`${fullWidth ? 'w-full' : ''} min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
         copied
-          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
-          : 'bg-[#FAF8F5] dark:bg-[#26221F] border-[#E7E2DA] dark:border-[#3A332E] text-[#5C2D12] dark:text-[#E59866] hover:bg-[#F3EDE4] dark:hover:bg-[#312B27]'
+          ? 'bg-emerald-600 text-white shadow-sm'
+          : 'gold-cta'
       } ${className}`}
     >
       {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -119,52 +192,161 @@ export const CopyButton: React.FC<{ text: string; label?: string; className?: st
   );
 };
 
-export const SizeWarning: React.FC = () => (
-  <p className="text-xs text-[#78716C] dark:text-[#A8A29E] flex items-center gap-1.5 pt-2 border-t border-[#F1EDE6] dark:border-[#2E2925]">
-    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-    <span>تقریبی است؛ جدول خود برند را ملاک بگیرید.</span>
-  </p>
-);
+export const SegmentedToggle: React.FC<{
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (val: string) => void;
+}> = ({ options, value, onChange }) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
 
-export const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <label className="block text-xs font-medium text-[#57534E] dark:text-[#C4BDB5] mb-1">
-    {children}
-  </label>
-);
+  return (
+    <div
+      className={`flex gap-1.5 p-1 rounded-xl border ${
+        isLeather
+          ? 'bg-[#140C07] border-[#4A3222]'
+          : 'bg-[#F0E5D5] dark:bg-[#140C07] border-[#E0CEB6] dark:border-[#442E20]'
+      }`}
+    >
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`flex-1 min-h-[40px] px-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+              active
+                ? 'gold-cta'
+                : isLeather
+                ? 'text-[#C6B19A] hover:text-[#FAF2E6]'
+                : 'text-[#6A523F] dark:text-[#C6B19A] hover:text-[#24150D]'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+export const SizeWarning: React.FC<{ customText?: string }> = ({
+  customText = 'چرم طبیعی کش نمی‌آید؛ تقریبی است و جدول خود برند را ملاک بگیرید.',
+}) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
+
+  return (
+    <div
+      className={`text-xs flex items-center gap-2 rounded-xl px-3 py-2.5 border ${
+        isLeather
+          ? 'bg-[#2C1C10] border-[#6A4A28] text-[#F0C87D]'
+          : 'bg-[#FCEAC6] dark:bg-[#2F2010] border-[#E7BC6C] dark:border-[#765224] text-[#5B3510] dark:text-[#F0C87D]'
+      }`}
+    >
+      <AlertTriangle className="w-4 h-4 text-[#C57D1E] dark:text-[#EBB760] shrink-0" />
+      <span className="leading-relaxed">{customText}</span>
+    </div>
+  );
+};
+
+export const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
+
+  return (
+    <label
+      className={`block text-xs font-semibold mb-1 ${
+        isLeather
+          ? 'text-[#E7D4BD]'
+          : 'text-[#553B28] dark:text-[#DFCBB4]'
+      }`}
+    >
+      {children}
+    </label>
+  );
+};
 
 export const InputBox: React.FC<
-  React.InputHTMLAttributes<HTMLInputElement> & { error?: boolean }
-> = ({ className = '', error, ...props }) => (
-  <input
-    {...props}
-    dir="auto"
-    className={`w-full min-h-[44px] px-3 py-2 text-base bg-[#FAF8F5] dark:bg-[#141210] border rounded-lg text-[#1C1917] dark:text-[#F5F2EC] placeholder:text-[#A8A29E] dark:placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#7C3F1D]/30 dark:focus:ring-[#D97736]/35 focus:border-[#7C3F1D] dark:focus:border-[#D97736] transition-colors tabular-nums ${
-      error ? 'border-red-400' : 'border-[#E7E2DA] dark:border-[#3A332E]'
-    } ${className}`}
-  />
-);
+  React.InputHTMLAttributes<HTMLInputElement> & { error?: boolean; unit?: string }
+> = ({ className = '', error, unit, ...props }) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
+
+  const inputEl = (
+    <input
+      {...props}
+      dir="auto"
+      className={`w-full min-h-[44px] ${unit ? 'pl-14 pr-3' : 'px-3'} py-2 text-base border rounded-xl focus:outline-none focus:ring-2 transition-colors tabular-nums ${
+        isLeather
+          ? 'bg-[#140C08] text-[#FAF2E6] placeholder:text-[#7E6753] focus:ring-[#D99F45]/35 focus:border-[#D99F45]'
+          : 'bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] placeholder:text-[#A4907B] dark:placeholder:text-[#7E6753] focus:ring-[#C5832B]/30 focus:border-[#C5832B]'
+      } ${
+        error
+          ? 'border-red-400'
+          : isLeather
+          ? 'border-[#4D3423]'
+          : 'border-[#E0CEB6] dark:border-[#493223]'
+      } ${className}`}
+    />
+  );
+
+  if (!unit) return inputEl;
+
+  return (
+    <div className="relative">
+      {inputEl}
+      <span
+        className={`absolute left-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none ${
+          isLeather ? 'text-[#B59C82]' : 'text-[#846C55]'
+        }`}
+      >
+        {unit}
+      </span>
+    </div>
+  );
+};
 
 export const SelectBox: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
   className = '',
   children,
   ...props
-}) => (
-  <select
-    {...props}
-    className={`w-full min-h-[44px] px-3 py-2 text-base bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg text-[#1C1917] dark:text-[#F5F2EC] focus:outline-none focus:ring-2 focus:ring-[#7C3F1D]/30 dark:focus:ring-[#D97736]/35 focus:border-[#7C3F1D] dark:focus:border-[#D97736] transition-colors ${className}`}
-  >
-    {children}
-  </select>
-);
+}) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
+
+  return (
+    <select
+      {...props}
+      className={`w-full min-h-[44px] px-3 py-2 text-base border rounded-xl focus:outline-none focus:ring-2 transition-colors ${
+        isLeather
+          ? 'bg-[#140C08] border-[#4D3423] text-[#FAF2E6] focus:ring-[#D99F45]/35 focus:border-[#D99F45]'
+          : 'bg-[#FFFDF9] dark:bg-[#140C08] border-[#E0CEB6] dark:border-[#493223] text-[#22150D] dark:text-[#FAF2E6] focus:ring-[#C5832B]/30 focus:border-[#C5832B]'
+      } ${className}`}
+    >
+      {children}
+    </select>
+  );
+};
 
 export const OutputBox: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = '',
-}) => (
-  <div
-    data-o="1"
-    className={`bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-3.5 text-sm text-[#1C1917] dark:text-[#F5F2EC] tabular-nums ${className}`}
-  >
-    {children}
-  </div>
-);
+}) => {
+  const skin = useToolSkin();
+  const isLeather = skin === 'leather';
+
+  return (
+    <div
+      data-o="1"
+      className={`rounded-2xl p-4 text-sm tabular-nums ${
+        isLeather
+          ? 'gold-result-panel text-[#FAF2E6]'
+          : 'bg-[#FFFDF9] dark:bg-[#160E09] border border-[#E1D0BA] dark:border-[#533927] text-[#22150D] dark:text-[#FAF2E6] shadow-xs'
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
