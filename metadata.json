@@ -1,0 +1,6 @@
+{
+  "name": "امپراطور چرم — میز ابزارها",
+  "description": "مجموعه ابزارهای آفلاین قیمت‌گذاری، سایز کفش و لباس چرم، ارسال، مراقبت مشتری و رسید پستی برای فروشگاه امپراطور چرم",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

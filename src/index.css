@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "IRANSans", "Vazirmatn", sans-serif;
+    direction: rtl;
+  }
+
+  /* Enforce minimum 16px on inputs/selects/textareas so iOS Safari never auto-zooms */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #postal-receipt-print,
+  #postal-receipt-print * {
+    visibility: visible;
+  }
+  #postal-receipt-print {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    margin: 0 auto;
+    padding: 18px;
+    background: #ffffff !important;
+    color: #1c1917 !important;
+    border: 2px solid #1c1917;
+  }
+  body.print-label-10x15 #postal-receipt-print {
+    width: 100mm;
+    min-height: 150mm;
+    padding: 10px;
+    font-size: 12px;
+  }
+}
