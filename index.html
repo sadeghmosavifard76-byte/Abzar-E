@@ -19,13 +19,21 @@
     <script>
       try {
         var raw = localStorage.getItem('emperor_leather_S_v1');
-        if (raw && JSON.parse(raw).theme === 'dark') {
+        var parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && parsed.theme === 'dark') {
           document.documentElement.classList.add('dark');
         }
-      } catch (e) {}
+        var pal = (parsed && parsed.palette) || 'emperor';
+        if (['emperor','emerald','navy','burgundy','cognac','obsidian'].indexOf(pal) === -1) pal = 'emperor';
+        document.documentElement.setAttribute('data-palette', pal);
+        document.documentElement.setAttribute('data-motion', parsed && parsed.motion3d === false ? 'off' : 'on');
+      } catch (e) {
+        document.documentElement.setAttribute('data-palette', 'emperor');
+        document.documentElement.setAttribute('data-motion', 'on');
+      }
     </script>
   </head>
-  <body class="bg-[#EFE5D8] dark:bg-[#120B07] text-[#22150D] dark:text-[#FAF2E6] antialiased selection:bg-[#C5832B]/20 selection:text-[#4E2F1B] dark:selection:text-[#F9D896]">
+  <body class="bg-[var(--page-bg)] text-[var(--ink)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--ink)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

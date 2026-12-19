@@ -61,18 +61,18 @@ export const ToolCard: React.FC<ToolCardProps> = ({
       <section
         id={`tool-${id}`}
         data-t={id}
-        className={`rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5 transition-colors overflow-hidden ${
+        className={`motion-enter rounded-3xl p-4 sm:p-5 flex flex-col gap-3.5 transition-all overflow-hidden ${
           isLeather
-            ? 'leather-surface leather-stitch text-[#FAF2E6]'
-            : 'bg-[#FAF5ED] dark:bg-[#1E130D] border border-[#E3D3BE] dark:border-[#493223] text-[#22150D] dark:text-[#FAF2E6] shadow-[0_10px_28px_-10px_rgba(48,26,12,0.16)]'
+            ? 'leather-surface leather-stitch text-[var(--leather-text)]'
+            : 'atelier-card shadow-[0_12px_30px_-12px_rgba(24,14,8,0.18)]'
         } ${wide ? 'lg:col-span-2' : ''}`}
       >
         {/* Mockup Top Bar: Right Back / Title / Left Utility Icon & Star */}
         <div
           className={`flex items-center justify-between gap-2 pb-2.5 border-b ${
             isLeather
-              ? 'border-[#4D3423]/70'
-              : 'border-[#E6D8C5] dark:border-[#3E2A1D]'
+              ? 'border-[var(--leather-border)]/80'
+              : 'border-[var(--surface-border)]'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -81,23 +81,27 @@ export const ToolCard: React.FC<ToolCardProps> = ({
                 type="button"
                 onClick={onBack}
                 aria-label="بازگشت به ابزارها"
-                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
                   isLeather
-                    ? 'hover:bg-[#3A2519] text-[#E6B86A]'
-                    : 'hover:bg-[#EFE4D4] dark:hover:bg-[#2B1C13] text-[#4E2F1B] dark:text-[#E6B86A]'
+                    ? 'hover:bg-white/10 text-[var(--accent-hi)]'
+                    : 'hover:bg-[var(--surface-alt)] atelier-accent-text'
                 }`}
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
             )}
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#3A2519] to-[#1D110A] border border-[#C88E3C]/40 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl border border-[var(--accent)]/45 flex items-center justify-center shrink-0"
+              style={{
+                background: 'linear-gradient(180deg, var(--leather-hi) 0%, var(--leather-lo) 100%)',
+              }}
+            >
               <ToolSvgIcon id={id} className="w-5 h-5" />
             </div>
             <h3
               className={`text-base sm:text-lg font-bold leading-snug truncate ${
                 isLeather
-                  ? 'text-[#F8EBD7]'
-                  : 'text-[#24150D] dark:text-[#F8EBD7]'
+                  ? 'text-[var(--leather-text)]'
+                  : 'text-[var(--ink)]'
               }`}
             >
               {title}
@@ -225,7 +229,7 @@ export const CopyButton: React.FC<{
       disabled={!text}
       className={`${fullWidth ? 'w-full' : ''} min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
         copied
-          ? 'bg-emerald-600 text-white shadow-sm'
+          ? 'motion-pop bg-emerald-600 text-white shadow-sm'
           : 'gold-cta'
       } ${className}`}
     >
@@ -247,8 +251,8 @@ export const SegmentedToggle: React.FC<{
     <div
       className={`flex gap-1.5 p-1 rounded-xl border ${
         isLeather
-          ? 'bg-[#140C07] border-[#4A3222]'
-          : 'bg-[#F0E5D5] dark:bg-[#140C07] border-[#E0CEB6] dark:border-[#442E20]'
+          ? 'bg-[var(--leather-lo)]/80 border-[var(--leather-border)]'
+          : 'bg-[var(--surface-alt)] border-[var(--surface-border)]'
       }`}
     >
       {options.map((opt) => {
@@ -262,8 +266,8 @@ export const SegmentedToggle: React.FC<{
               active
                 ? 'gold-cta'
                 : isLeather
-                ? 'text-[#C6B19A] hover:text-[#FAF2E6]'
-                : 'text-[#6A523F] dark:text-[#C6B19A] hover:text-[#24150D]'
+                ? 'text-[var(--leather-sub)] hover:text-[var(--leather-text)]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
             }`}
           >
             {opt.label}
@@ -385,8 +389,8 @@ export const OutputBox: React.FC<{ children: React.ReactNode; className?: string
       data-o="1"
       className={`rounded-2xl p-4 text-sm tabular-nums ${
         isLeather
-          ? 'gold-result-panel text-[#FAF2E6]'
-          : 'bg-[#FFFDF9] dark:bg-[#160E09] border border-[#E1D0BA] dark:border-[#533927] text-[#22150D] dark:text-[#FAF2E6] shadow-xs'
+          ? 'gold-result-panel text-[var(--leather-text)]'
+          : 'bg-[#FFFDF9] dark:bg-[var(--leather-lo)] border border-[var(--surface-border)] text-[var(--ink)] shadow-xs'
       } ${className}`}
     >
       {children}

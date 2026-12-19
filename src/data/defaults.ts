@@ -1,3 +1,5 @@
+import { ThemePaletteId, VALID_PALETTES } from './themes';
+
 export type UserRole = 'مدیر' | 'حسابدار' | 'کارشناس فروش';
 
 export interface BnplPlatform {
@@ -117,6 +119,8 @@ export interface SettingsState {
 
   // Access & Layout
   theme: 'light' | 'dark';
+  palette: ThemePaletteId;
+  motion3d: boolean;
   role: UserRole;
   accessT: boolean; // کلید دسترسی تب ابزارها (t)
   favs: string[];
@@ -206,6 +210,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   vat: 10,
 
   theme: 'light',
+  palette: 'emperor',
+  motion3d: true,
   role: 'مدیر',
   accessT: true,
   favs: ['price', 'jacket', 'shoe2', 'messages'],
@@ -815,6 +821,10 @@ export function sanitizeSettings(raw: unknown): SettingsState {
       : DEFAULT_SETTINGS.rd,
     vat: numOr(raw.vat, DEFAULT_SETTINGS.vat, 0, 100),
     theme: raw.theme === 'dark' ? 'dark' : 'light',
+    palette: VALID_PALETTES.includes(raw.palette as ThemePaletteId)
+      ? (raw.palette as ThemePaletteId)
+      : DEFAULT_SETTINGS.palette,
+    motion3d: typeof raw.motion3d === 'boolean' ? raw.motion3d : DEFAULT_SETTINGS.motion3d,
     role: VALID_ROLES.includes(raw.role as UserRole) ? (raw.role as UserRole) : DEFAULT_SETTINGS.role,
     accessT: typeof raw.accessT === 'boolean' ? raw.accessT : DEFAULT_SETTINGS.accessT,
     favs: Array.isArray(raw.favs)

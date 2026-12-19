@@ -3,7 +3,6 @@ import {
   Bell,
   Calculator,
   ChevronDown,
-  ChevronUp,
   Code2,
   Coins,
   FileText,
@@ -11,6 +10,7 @@ import {
   Lock,
   MessageSquareText,
   Moon,
+  Palette,
   QrCode,
   Ruler,
   Search,
@@ -52,6 +52,9 @@ import { ToolSkinProvider } from './components/ToolCard';
 import { LEATHER_ASSETS, ToolTileVisual } from './components/ToolVisuals';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
+import { Emblem3D, Tilt3D } from './components/Motion3D';
+import { ThemeStudioControls, ThemeStudioModal } from './components/ThemeStudioModal';
+import { getPaletteMeta } from './data/themes';
 
 type ShortcutKey = 'all' | 'fav' | 'care' | 'sizing' | 'finance';
 type BottomTab = 'tools' | 'messages' | 'dispatch' | 'workspace';
@@ -66,12 +69,12 @@ const GROUP_SHORT_TITLE: Record<string, string> = {
 };
 
 const GROUP_ICON: Record<string, React.ReactNode> = {
-  finance: <Coins className="w-4 h-4 text-[#EAB967]" />,
-  sizing: <Ruler className="w-4 h-4 text-[#EAB967]" />,
-  garment: <Sparkles className="w-4 h-4 text-[#EAB967]" />,
-  ops: <Truck className="w-4 h-4 text-[#EAB967]" />,
-  care: <ShieldCheck className="w-4 h-4 text-[#EAB967]" />,
-  file: <FileText className="w-4 h-4 text-[#EAB967]" />,
+  finance: <Coins className="w-4 h-4 text-[var(--accent-hi)]" />,
+  sizing: <Ruler className="w-4 h-4 text-[var(--accent-hi)]" />,
+  garment: <Sparkles className="w-4 h-4 text-[var(--accent-hi)]" />,
+  ops: <Truck className="w-4 h-4 text-[var(--accent-hi)]" />,
+  care: <ShieldCheck className="w-4 h-4 text-[var(--accent-hi)]" />,
+  file: <FileText className="w-4 h-4 text-[var(--accent-hi)]" />,
 };
 
 export default function App() {
@@ -90,6 +93,7 @@ export default function App() {
   const [editTable, setEditTable] = useState<EditableTableKey | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroImgErr, setHeroImgErr] = useState(false);
   const isOnline = useOnlineStatus();
@@ -111,8 +115,16 @@ export default function App() {
   }, [settings]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', settings.theme === 'dark');
-  }, [settings.theme]);
+    const isDark = settings.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.setAttribute('data-palette', settings.palette || 'emperor');
+    document.documentElement.setAttribute('data-motion', settings.motion3d === false ? 'off' : 'on');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const pal = getPaletteMeta(settings.palette);
+      metaTheme.setAttribute('content', isDark ? pal.themeColorDark : pal.themeColorLight);
+    }
+  }, [settings.theme, settings.palette, settings.motion3d]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -332,54 +344,73 @@ export default function App() {
     },
   ];
 
-  // Tools Hub Card (Matches Screen 1 of the mockup)
+  // Tools Hub Card
   const renderHubPanel = () => (
-    <div className="rounded-3xl overflow-hidden bg-[#F5EDE1] dark:bg-[#19100B] border border-[#E2D2BC] dark:border-[#493223] shadow-[0_12px_32px_-12px_rgba(38,20,9,0.22)]">
-      {/* Dark Espresso Pebbled Leather Hero Header */}
-      <div className="relative leather-surface px-4 pt-4 pb-10">
+    <div className="motion-enter rounded-3xl overflow-hidden atelier-card shadow-[0_14px_36px_-14px_rgba(24,14,8,0.28)]">
+      {/* Leather Hero Header with 3D Emblem & Ambient Glint */}
+      <div className="relative leather-surface px-4 pt-4 pb-10 overflow-hidden">
         {!heroImgErr && (
           <img
             src={LEATHER_ASSETS.heroBg}
-            alt="بافت چرم قهوه‌ای امپراطور چرم"
+            alt="بافت چرم طبیعی امپراطور چرم"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgErr(true)}
-            className="absolute inset-0 w-full h-full object-cover opacity-55 mix-blend-overlay pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover opacity-50 mix-blend-overlay pointer-events-none"
           />
         )}
+        <div className="hero-ambient-glint absolute -top-12 -right-12 w-56 h-56 rounded-full pointer-events-none" />
         <div className="relative z-10 space-y-3.5">
           {/* Top Bar inside hero */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="تنظیمات نقش و ابزارها"
-                title="تنظیمات، نقش و تست پذیرش"
-                className="w-9 h-9 rounded-xl bg-[#2A1A10]/85 border border-[#C68D3E]/40 text-[#EAB967] flex items-center justify-center hover:bg-[#3A2416]"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <div>
-                <h1 className="text-lg font-extrabold text-[#FAF1E4] leading-none">ابزارها</h1>
-                <span className="text-[11px] text-[#D7BE9D]">
-                  امپراطور چرم · {toFaDigits(TOOLS_META.length)} ابزار کاربردی
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Emblem3D
+                size={44}
+                onClick={() => setThemeOpen(true)}
+                title="امپراطور چرم · کلیک برای تغییر تم"
+              />
+              <div className="min-w-0">
+                <h1 className="text-lg font-extrabold text-[var(--leather-text)] leading-none">
+                  امپراطور چرم
+                </h1>
+                <span className="text-[11px] text-[var(--leather-sub)] block mt-1 truncate">
+                  میز ابزارها · {toFaDigits(TOOLS_META.length)} ابزار کاربردی
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => openTool('care')}
-              aria-label="محاسبه زمان مراقبت چرم"
-              className="relative w-9 h-9 rounded-xl bg-[#2A1A10]/85 border border-[#C68D3E]/40 text-[#FAF1E4] flex items-center justify-center hover:bg-[#3A2416]"
-            >
-              <Bell className="w-4 h-4 text-[#EAB967]" />
-              {dueCareCount > 0 && (
-                <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-[#1B100A] text-[10px] font-extrabold flex items-center justify-center">
-                  {toFaDigits(dueCareCount)}
-                </span>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setThemeOpen(true)}
+                aria-label="تغییر تم و رنگ صفحه"
+                title="تغییر تم، رنگ و افکت سه‌بعدی"
+                className="w-9 h-9 rounded-xl bg-black/25 border border-[var(--accent)]/40 text-[var(--accent-hi)] flex items-center justify-center hover:bg-black/40 transition-all active:scale-95"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="دسترسی سریع"
+                title="دسترسی سریع و خروجی"
+                className="w-9 h-9 rounded-xl bg-black/25 border border-[var(--accent)]/40 text-[var(--accent-hi)] flex items-center justify-center hover:bg-black/40 transition-all active:scale-95"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openTool('care')}
+                aria-label="محاسبه زمان مراقبت چرم"
+                className="relative w-9 h-9 rounded-xl bg-black/25 border border-[var(--accent)]/40 text-[var(--leather-text)] flex items-center justify-center hover:bg-black/40 transition-all active:scale-95"
+              >
+                <Bell className="w-4 h-4 text-[var(--accent-hi)]" />
+                {dueCareCount > 0 && (
+                  <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-[#1B100A] text-[10px] font-extrabold flex items-center justify-center">
+                    {toFaDigits(dueCareCount)}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Search Pill Bar */}
@@ -463,28 +494,29 @@ export default function App() {
         </div>
       )}
 
-      {/* 4 Category Shortcut Cards overlapping leather header */}
+      {/* 4 Category Shortcut Cards overlapping leather header with 3D Tilt */}
       <div className="px-3 -mt-6 relative z-10 grid grid-cols-4 gap-2">
         {shortcutItems.map((sc) => {
           const isFeaturedDark = sc.key === 'fav' && shortcut === 'all';
           return (
-            <button
-              key={sc.key}
-              type="button"
-              onClick={() => setShortcut((prev) => (prev === sc.key ? 'all' : sc.key))}
-              className={`rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 transition-all ${
-                shortcut === sc.key
-                  ? 'leather-surface leather-stitch text-[#FAF2E6] ring-2 ring-[#E4AC55]'
-                  : isFeaturedDark
-                  ? 'leather-surface leather-stitch text-[#FAF2E6]'
-                  : 'cream-tile text-[#24150D] dark:text-[#FAF2E6] hover:border-[#C99B5E]'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl flex items-center justify-center">
-                {sc.icon}
-              </div>
-              <span className="text-[11px] font-bold whitespace-nowrap">{sc.label}</span>
-            </button>
+            <Tilt3D key={sc.key} maxTilt={10} disabled={!settings.motion3d} glare={settings.motion3d}>
+              <button
+                type="button"
+                onClick={() => setShortcut((prev) => (prev === sc.key ? 'all' : sc.key))}
+                className={`w-full rounded-2xl py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                  shortcut === sc.key
+                    ? 'leather-surface leather-stitch text-[var(--leather-text)] ring-2 ring-[var(--accent)]'
+                    : isFeaturedDark
+                    ? 'leather-surface leather-stitch text-[var(--leather-text)]'
+                    : 'cream-tile text-[var(--ink)] hover:border-[var(--accent)]'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center">
+                  {sc.icon}
+                </div>
+                <span className="text-[11px] font-bold whitespace-nowrap">{sc.label}</span>
+              </button>
+            </Tilt3D>
           );
         })}
       </div>
@@ -529,54 +561,66 @@ export default function App() {
 
             return (
               <div key={group.id} className="space-y-2">
-                {/* Dark Espresso Stitched Accordion Header */}
+                {/* Stitched Accordion Header */}
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl leather-surface leather-stitch flex items-center justify-between gap-2 text-right transition-transform active:scale-[0.99]"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl leather-surface leather-stitch flex items-center justify-between gap-2 text-right transition-transform active:scale-[0.985]"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-[#382316] border border-[#D49A45]/40 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-black/25 border border-[var(--accent)]/40 flex items-center justify-center shrink-0">
                       {GROUP_ICON[group.id]}
                     </div>
-                    <span className="text-sm font-bold text-[#FAF1E4] truncate">
+                    <span className="text-sm font-bold text-[var(--leather-text)] truncate">
                       {GROUP_SHORT_TITLE[group.id] || group.title}
                     </span>
-                    <span className="text-[11px] text-[#D7BE9D] shrink-0">
+                    <span className="text-[11px] text-[var(--leather-sub)] shrink-0">
                       ({toFaDigits(groupTools.length)})
                     </span>
                   </div>
-                  {isCollapsed ? (
-                    <ChevronDown className="w-5 h-5 text-[#EAB967] shrink-0" />
-                  ) : (
-                    <ChevronUp className="w-5 h-5 text-[#EAB967] shrink-0" />
-                  )}
+                  <span
+                    className={`transition-transform duration-300 text-[var(--accent-hi)] shrink-0 ${
+                      isCollapsed ? 'rotate-0' : 'rotate-180'
+                    }`}
+                  >
+                    <ChevronDown className="w-5 h-5" />
+                  </span>
                 </button>
 
-                {/* 3-Column Visual Leather Tile Grid matching Screen 1 */}
-                {!isCollapsed && (
-                  <div className="grid grid-cols-3 gap-2 pt-0.5 pb-1">
-                    {groupTools.map((tool) => {
-                      const activeTile = activeMeta?.id === tool.id;
-                      return (
-                        <button
-                          key={tool.id}
-                          type="button"
-                          onClick={() => openTool(tool.id)}
-                          title={tool.title}
-                          className={`cream-tile rounded-2xl p-2 flex flex-col items-center justify-between gap-1.5 text-center transition-all hover:border-[#C99B5E] active:scale-[0.97] min-h-[98px] ${
-                            activeTile ? 'ring-2 ring-[#D99F45]' : ''
-                          }`}
-                        >
-                          <ToolTileVisual toolId={tool.id} />
-                          <span className="text-[11px] font-bold leading-tight text-[#2A190E] dark:text-[#FAF1E4] line-clamp-2">
-                            {tool.shortTitle || tool.title}
-                          </span>
-                        </button>
-                      );
-                    })}
+                {/* Animated Accordion Content with 3D Tilting Tiles */}
+                <div className={`accordion-content ${!isCollapsed ? 'is-open' : ''}`}>
+                  <div className="accordion-inner">
+                    <div className="grid grid-cols-3 gap-2 pt-1 pb-1.5 px-0.5">
+                      {groupTools.map((tool, idx) => {
+                        const activeTile = activeMeta?.id === tool.id;
+                        return (
+                          <Tilt3D
+                            key={tool.id}
+                            maxTilt={9}
+                            disabled={!settings.motion3d}
+                            glare={settings.motion3d}
+                            className={!isCollapsed ? 'motion-tile-stagger' : ''}
+                            style={{ animationDelay: `${Math.min(idx, 8) * 32}ms` }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openTool(tool.id)}
+                              title={tool.title}
+                              className={`group w-full cream-tile rounded-2xl p-2 flex flex-col items-center justify-between gap-1.5 text-center transition-all hover:border-[var(--accent)] active:scale-[0.96] min-h-[98px] ${
+                                activeTile ? 'ring-2 ring-[var(--accent)]' : ''
+                              }`}
+                            >
+                              <ToolTileVisual toolId={tool.id} />
+                              <span className="text-[11px] font-bold leading-tight text-[var(--ink)] line-clamp-2">
+                                {tool.shortTitle || tool.title}
+                              </span>
+                            </button>
+                          </Tilt3D>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             );
           })
@@ -589,7 +633,7 @@ export default function App() {
   const renderMessagesTab = () => (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="text-base sm:text-lg font-extrabold text-[#24150D] dark:text-[#F9D896]">
+        <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
           پیام‌ها و راهنماها
         </h2>
         <button
@@ -602,7 +646,7 @@ export default function App() {
         </button>
       </div>
 
-      <div className="flex gap-1.5 p-1 rounded-2xl bg-[#FAF5ED] dark:bg-[#1E130D] border border-[#E3D3BE] dark:border-[#493223]">
+      <div className="flex gap-1.5 p-1 rounded-2xl atelier-card">
         {[
           { id: 'messages' as const, label: 'پیام‌های آماده' },
           { id: 'fitchat' as const, label: 'پیام سایز لباس' },
@@ -612,10 +656,10 @@ export default function App() {
             key={st.id}
             type="button"
             onClick={() => setMessagesSubTab(st.id)}
-            className={`flex-1 min-h-[38px] px-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`flex-1 min-h-[38px] px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               messagesSubTab === st.id
                 ? 'gold-cta'
-                : 'text-[#6A523F] dark:text-[#C6B19A] hover:text-[#24150D]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
             }`}
           >
             {st.label}
@@ -623,7 +667,9 @@ export default function App() {
         ))}
       </div>
 
-      {renderToolById(messagesSubTab)}
+      <div key={messagesSubTab} className="motion-enter">
+        {renderToolById(messagesSubTab)}
+      </div>
     </div>
   );
 
@@ -631,12 +677,12 @@ export default function App() {
   const renderDispatchTab = () => (
     <div className="space-y-3">
       <div className="px-1">
-        <h2 className="text-base sm:text-lg font-extrabold text-[#24150D] dark:text-[#F9D896]">
+        <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
           PDF، بارکد، رسید پستی و ارسال
         </h2>
       </div>
 
-      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#FAF5ED] dark:bg-[#1E130D] border border-[#E3D3BE] dark:border-[#493223]">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl atelier-card">
         {[
           { id: 'pdf' as const, label: 'PDF / رسید' },
           { id: 'barcode' as const, label: 'بارکدخوان' },
@@ -647,10 +693,10 @@ export default function App() {
             key={st.id}
             type="button"
             onClick={() => setDispatchSubTab(st.id)}
-            className={`min-h-[38px] px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[38px] px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
               dispatchSubTab === st.id
                 ? 'gold-cta'
-                : 'text-[#6A523F] dark:text-[#C6B19A] hover:text-[#24150D]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
             }`}
           >
             {st.label}
@@ -658,40 +704,44 @@ export default function App() {
         ))}
       </div>
 
-      {renderToolById(dispatchSubTab)}
+      <div key={dispatchSubTab} className="motion-enter">
+        {renderToolById(dispatchSubTab)}
+      </div>
     </div>
   );
 
-  // Workspace Settings, Defaults & Tests Tab (Bottom Tab: تنظیمات)
+  // Workspace Settings, Defaults & Theme Studio Tab (Bottom Tab: تنظیمات)
   const renderWorkspaceTab = () => (
-    <div className="space-y-4">
-      <div className="leather-surface leather-stitch rounded-3xl p-5 text-[#FAF2E6] space-y-4">
+    <div className="motion-enter space-y-4">
+      {/* Live Theme Studio Card */}
+      <div className="atelier-card rounded-3xl p-4 sm:p-5 space-y-3 shadow-[0_12px_28px_-12px_rgba(24,14,8,0.16)]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-extrabold text-[#F9D896]">تنظیمات پیش‌فرض و خروجی</h2>
-            <p className="text-xs text-[#D7BE9D]">
+            <h2 className="text-base font-extrabold text-[var(--ink)]">ظاهر، رنگ و افکت سه‌بعدی</h2>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              تم دلخواه خود را برای حس بهتر هنگام کار انتخاب کنید
+            </p>
+          </div>
+          <Emblem3D size={40} title="نشان زنده تم" />
+        </div>
+        <ThemeStudioControls
+          theme={settings.theme}
+          palette={settings.palette || 'emperor'}
+          motion3d={settings.motion3d !== false}
+          onChangeTheme={(theme) => updateSettings({ theme })}
+          onChangePalette={(palette) => updateSettings({ palette })}
+          onToggleMotion={(motion3d) => updateSettings({ motion3d })}
+        />
+      </div>
+
+      <div className="leather-surface leather-stitch rounded-3xl p-5 text-[var(--leather-text)] space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-extrabold text-[var(--accent-hi)]">تنظیمات پیش‌فرض و خروجی</h2>
+            <p className="text-xs text-[var(--leather-sub)]">
               تاریخ امروز: {toFaDigits(todayJalali())} · نسخه داده‌ها: ۲
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
-            }
-            className="min-h-[38px] px-3 rounded-xl bg-[#382316] border border-[#D49A45]/40 text-xs font-bold text-[#EAB967] inline-flex items-center gap-1.5"
-          >
-            {settings.theme === 'dark' ? (
-              <>
-                <Sun className="w-4 h-4" />
-                <span>حالت روز</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4" />
-                <span>حالت شب</span>
-              </>
-            )}
-          </button>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -761,23 +811,33 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#EFE5D8] dark:bg-[#120B07] text-[#22150D] dark:text-[#FAF2E6] pb-24 overflow-x-hidden transition-colors">
+    <div className="ambient-canvas min-h-screen text-[var(--ink)] pb-24 overflow-x-hidden">
+      {/* Subtle GPU-drifting ambient color depth orbs */}
+      <div className="ambient-orb ambient-orb-1" aria-hidden="true" />
+      <div className="ambient-orb ambient-orb-2" aria-hidden="true" />
+
       {!isOnline && (
-        <div className="bg-[#3B2415] text-[#F9D896] text-xs font-semibold px-3 py-1.5 flex items-center justify-center gap-1.5 border-b border-[#C9913F]/40">
+        <div className="relative z-20 leather-surface text-[var(--accent-hi)] text-xs font-semibold px-3 py-1.5 flex items-center justify-center gap-1.5 border-b border-[var(--accent)]/40">
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span>حالت آفلاین فعال است — تمام ابزارها و جداول ذخیره شده در دسترس هستند.</span>
         </div>
       )}
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 pt-3 sm:pt-5">
+      <main className="relative z-10 max-w-7xl mx-auto px-3 sm:px-5 pt-3 sm:pt-5">
         {bottomTab === 'messages' ? (
-          <div className="max-w-3xl mx-auto">{renderMessagesTab()}</div>
+          <div key="tab-messages" className="motion-enter max-w-3xl mx-auto">
+            {renderMessagesTab()}
+          </div>
         ) : bottomTab === 'dispatch' ? (
-          <div className="max-w-4xl mx-auto">{renderDispatchTab()}</div>
+          <div key="tab-dispatch" className="motion-enter max-w-4xl mx-auto">
+            {renderDispatchTab()}
+          </div>
         ) : bottomTab === 'workspace' ? (
-          <div className="max-w-3xl mx-auto">{renderWorkspaceTab()}</div>
+          <div key="tab-workspace" className="motion-enter max-w-3xl mx-auto">
+            {renderWorkspaceTab()}
+          </div>
         ) : (
-          /* Tools Tab: Responsive 2-column leather studio on Desktop, 2-screen drilldown on Mobile matching mockup */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          /* Tools Tab: Responsive 2-column leather studio on Desktop, 2-screen drilldown on Mobile */
+          <div key="tab-tools" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Hub Screen: visible on desktop always, visible on mobile when mobileDetailOpen is false */}
             <div
               className={`lg:col-span-5 xl:col-span-4 ${
@@ -793,10 +853,10 @@ export default function App() {
                 mobileDetailOpen ? 'block' : 'hidden lg:block'
               }`}
             >
-              {/* Desktop slim studio toolbar (clean, role controls live in تنظیمات) */}
-              <div className="hidden lg:flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#FAF5ED] dark:bg-[#1E130D] border border-[#E3D3BE] dark:border-[#493223]">
+              {/* Desktop slim studio toolbar */}
+              <div className="hidden lg:flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl atelier-card shadow-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold text-[#5C2D12] dark:text-[#F9D896] truncate">
+                  <span className="text-xs font-bold atelier-accent-text truncate">
                     {activeMeta?.title}
                   </span>
                 </div>
@@ -805,10 +865,18 @@ export default function App() {
                   <PWAInstallButton compact />
                   <button
                     type="button"
-                    onClick={() => setMessagesOpen(true)}
-                    className="min-h-[38px] px-3 rounded-xl border border-[#DFCEB8] dark:border-[#4D3423] bg-[#FFFDF9] dark:bg-[#140C08] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                    onClick={() => setThemeOpen(true)}
+                    className="min-h-[38px] px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-alt)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:border-[var(--accent)] transition-colors"
                   >
-                    <MessageSquareText className="w-3.5 h-3.5 text-[#9C5C1D]" />
+                    <Palette className="w-3.5 h-3.5 atelier-accent-text" />
+                    <span>تم و رنگ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMessagesOpen(true)}
+                    className="min-h-[38px] px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-alt)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:border-[var(--accent)] transition-colors"
+                  >
+                    <MessageSquareText className="w-3.5 h-3.5 atelier-accent-text" />
                     <span>پیش‌فاکتور</span>
                   </button>
                   <button
@@ -824,13 +892,13 @@ export default function App() {
                     onClick={() =>
                       updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })
                     }
-                    aria-label="تغییر تم"
-                    className="min-h-[38px] min-w-[38px] rounded-xl border border-[#DFCEB8] dark:border-[#4D3423] bg-[#FFFDF9] dark:bg-[#140C08] flex items-center justify-center"
+                    aria-label="تغییر روشنایی"
+                    className="min-h-[38px] min-w-[38px] rounded-xl border border-[var(--surface-border)] bg-[var(--surface-alt)] flex items-center justify-center hover:border-[var(--accent)] transition-colors"
                   >
                     {settings.theme === 'dark' ? (
-                      <Sun className="w-4 h-4 text-[#E8B763]" />
+                      <Sun className="w-4 h-4 text-[var(--accent-hi)]" />
                     ) : (
-                      <Moon className="w-4 h-4 text-[#7C3F1D]" />
+                      <Moon className="w-4 h-4 atelier-accent-text" />
                     )}
                   </button>
                 </div>
@@ -859,22 +927,22 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating 🧮 Quick Price Button (Acceptance #7 — always opens ONLY `price` in modal) */}
+      {/* Floating Quick Price Button */}
       <button
         type="button"
         data-floating-calc="1"
         onClick={() => setQuickPriceOpen(true)}
         aria-label="محاسبه سریع قیمت"
         title="محاسبه سریع قیمت"
-        className="fixed bottom-16 left-3 sm:left-5 z-40 w-12 h-12 rounded-2xl gold-cta flex items-center justify-center transition-transform active:scale-95 border border-[#FFF1CE]/60"
+        className="floating-calc-btn fixed bottom-16 left-3 sm:left-5 z-40 w-12 h-12 rounded-2xl gold-cta flex items-center justify-center transition-transform active:scale-95 border border-white/40"
       >
         <Calculator className="w-5 h-5" />
       </button>
 
-      {/* Fixed Bottom Navigation Bar (purely tools-focused, zero CRM) */}
+      {/* Fixed Bottom Navigation Bar */}
       <nav
         aria-label="ناوبری اصلی"
-        className="fixed bottom-0 inset-x-0 z-30 leather-surface border-t border-[#5A3D28] px-2 sm:px-4 pb-[env(safe-area-inset-bottom)]"
+        className="fixed bottom-0 inset-x-0 z-30 leather-surface border-t border-[var(--leather-border)] px-2 sm:px-4 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="max-w-xl mx-auto h-14 grid grid-cols-4 gap-1.5 items-center py-1.5">
           {[
@@ -957,6 +1025,18 @@ export default function App() {
         onClose={() => setMessagesOpen(false)}
         settings={settings}
         onUpdate={updateSettings}
+      />
+
+      {/* Theme & 3D Studio Modal */}
+      <ThemeStudioModal
+        open={themeOpen}
+        onClose={() => setThemeOpen(false)}
+        theme={settings.theme}
+        palette={settings.palette || 'emperor'}
+        motion3d={settings.motion3d !== false}
+        onChangeTheme={(theme) => updateSettings({ theme })}
+        onChangePalette={(palette) => updateSettings({ palette })}
+        onToggleMotion={(motion3d) => updateSettings({ motion3d })}
       />
 
       {/* Acceptance Tests, Backup & Vanilla Single-File HTML Export Modal */}

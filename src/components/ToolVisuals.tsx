@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Tilt3D } from './Motion3D';
 
 export const LEATHER_ASSETS = {
   heroBg: '/src/assets/images/leather_hero_bg_1797391579813.jpg',
@@ -39,26 +40,29 @@ export const ToolHeroBanner: React.FC<{ toolId: string; dark?: boolean }> = ({ t
   if (!hero || imgErr) return null;
 
   return (
-    <div
-      className={`relative w-full h-32 sm:h-36 overflow-hidden rounded-2xl border ${
-        dark ? 'border-[#543925] bg-[#160D08]' : 'border-[#E6D8C5] bg-[#F7F1E7]'
-      }`}
-    >
-      <img
-        src={hero.src}
-        alt={hero.alt}
-        referrerPolicy="no-referrer"
-        onError={() => setImgErr(true)}
-        className="w-full h-full object-cover object-center"
-      />
+    <Tilt3D maxTilt={4} className="w-full" glare>
       <div
-        className={`absolute inset-x-0 bottom-0 h-12 pointer-events-none ${
-          dark
-            ? 'bg-gradient-to-t from-[#21140C] via-[#21140C]/65 to-transparent'
-            : 'bg-gradient-to-t from-[#FAF5ED]/90 via-[#FAF5ED]/30 to-transparent'
+        className={`relative w-full h-32 sm:h-36 overflow-hidden rounded-2xl border shadow-md ${
+          dark ? 'border-[var(--leather-border)] bg-[var(--leather-lo)]' : 'border-[var(--surface-border)] bg-[var(--surface-alt)]'
         }`}
-      />
-    </div>
+      >
+        <img
+          src={hero.src}
+          alt={hero.alt}
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="w-full h-full object-cover object-center transition-transform duration-500 ease-out hover:scale-105"
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-14 pointer-events-none"
+          style={{
+            background: dark
+              ? 'linear-gradient(to top, var(--leather-mid) 0%, color-mix(in srgb, var(--leather-mid) 65%, transparent) 55%, transparent 100%)'
+              : 'linear-gradient(to top, color-mix(in srgb, var(--surface) 92%, transparent) 0%, color-mix(in srgb, var(--surface) 30%, transparent) 60%, transparent 100%)',
+          }}
+        />
+      </div>
+    </Tilt3D>
   );
 };
 
@@ -68,7 +72,7 @@ export const ToolTileVisual: React.FC<{ toolId: string }> = ({ toolId }) => {
 
   if (photo && !imgErr) {
     return (
-      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#FBF7F0] border border-[#EADCCB] shadow-xs flex items-center justify-center shrink-0">
+      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#FBF7F0] border border-[var(--surface-border)] shadow-xs flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5">
         <img
           src={photo.src}
           alt={photo.alt}
@@ -81,7 +85,7 @@ export const ToolTileVisual: React.FC<{ toolId: string }> = ({ toolId }) => {
   }
 
   return (
-    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-b from-[#FFFDF9] to-[#F3E7D6] border border-[#E5D4BE] flex items-center justify-center shrink-0">
+    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-b from-[#FFFDF9] to-[var(--surface-alt)] border border-[var(--surface-border)] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-translate-y-0.5">
       <ToolSvgIcon id={toolId} className="w-9 h-9" />
     </div>
   );
