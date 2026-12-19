@@ -6,7 +6,11 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const rawBase = process.env.VITE_BASE_PATH || '/';
+  const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -23,7 +27,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: basePath,
           name: 'Emperor Tools — امپراطور چرم',
           short_name: 'Emperor Tools',
           description:
@@ -34,8 +38,8 @@ export default defineConfig(() => {
           orientation: 'portrait',
           dir: 'rtl',
           lang: 'fa',
-          start_url: '/',
-          scope: '/',
+          start_url: basePath,
+          scope: basePath,
           categories: ['business', 'productivity', 'utilities'],
           icons: [
             {
@@ -61,7 +65,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,woff,woff2}'],
-          navigateFallback: '/index.html',
+          navigateFallback: `${basePath}index.html`,
           navigateFallbackDenylist: [/^\/api/],
         },
       }),

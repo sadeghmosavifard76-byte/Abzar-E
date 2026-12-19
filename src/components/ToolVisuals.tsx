@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import { Tilt3D } from './Motion3D';
+import heroBgImg from '../assets/images/leather_hero_bg_1797391579813.jpg';
+import walletCoinsImg from '../assets/images/hero_wallet_coins_1797391580097.jpg';
+import jacketHeroImg from '../assets/images/hero_leather_jacket_1797391579091.jpg';
+import shoeTileImg from '../assets/images/tile_leather_shoe_1797391579795.jpg';
+import beltTileImg from '../assets/images/tile_leather_belt_1797391579635.jpg';
+import glovesTileImg from '../assets/images/tile_leather_gloves_1797391580701.jpg';
 
 export const LEATHER_ASSETS = {
-  heroBg: '/src/assets/images/leather_hero_bg_1797391579813.jpg',
-  walletCoins: '/src/assets/images/hero_wallet_coins_1797391580097.jpg',
-  jacketHero: '/src/assets/images/hero_leather_jacket_1797391579091.jpg',
-  shoeTile: '/src/assets/images/tile_leather_shoe_1797391579795.jpg',
-  beltTile: '/src/assets/images/tile_leather_belt_1797391579635.jpg',
-  glovesTile: '/src/assets/images/tile_leather_gloves_1797391580701.jpg',
+  heroBg: heroBgImg,
+  walletCoins: walletCoinsImg,
+  jacketHero: jacketHeroImg,
+  shoeTile: shoeTileImg,
+  beltTile: beltTileImg,
+  glovesTile: glovesTileImg,
 } as const;
 
 const PHOTO_BY_TOOL: Record<string, { src: string; alt: string }> = {

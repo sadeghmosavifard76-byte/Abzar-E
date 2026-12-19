@@ -1,17 +1,72 @@
-name: Build Android APK & Web PWA
+name: Deploy Web App & Build APK
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # 1) Build & publish the live PWA directly on GitHub Pages
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Build web PWA for GitHub Pages
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm run build
+          rm -rf dist/assets/aistudio
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # 2) Build downloadable Android APK independently
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,13 +77,20 @@ jobs:
           node-version: 22
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses (pre-installed runner SDK)
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDK_BIN="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_BIN" ]; then
+            yes | "$SDK_BIN" --licenses >/dev/null 2>&1 || true
+          else
+            echo "sdkmanager not found at $SDK_BIN; relying on runner defaults"
+          fi
 
       - name: Install web dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
@@ -37,10 +99,9 @@ jobs:
         run: npm run lint
 
       - name: Build production web app
-        run: npm run build
-
-      - name: Strip chat attachment assets from APK bundle
-        run: rm -rf dist/assets/aistudio
+        run: |
+          npm run build
+          rm -rf dist/assets/aistudio
 
       - name: Install Capacitor 7 (CI only)
         run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
@@ -68,7 +129,7 @@ jobs:
                   f.write(xml)
           PY
 
-      - name: Apply Emperor Leather brand launcher icons
+      - name: Apply Emperor Tools brand launcher icons
         run: |
           if [ -f public/pwa-512x512.png ]; then
             python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow || true
