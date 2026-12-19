@@ -1,17 +1,26 @@
 import React, { useState } from 'react';
 import { X, MessageSquareText } from 'lucide-react';
-import { fmt, parseNum, toFaDigits } from '../utils/persian';
+import { DEFAULT_QUICK_MESSAGES, SettingsState } from '../data/defaults';
+import { fmt, formatLiveAmount, parseNum, toFaDigits } from '../utils/persian';
 import { CopyButton, FieldLabel, InputBox, SelectBox } from './ToolCard';
+import { QuickMessagesToolInner } from './tools/QuickMessagesTool';
 
 interface QuickMessagesModalProps {
   open: boolean;
   onClose: () => void;
+  settings: SettingsState;
+  onUpdate: (patch: Partial<SettingsState>) => void;
 }
 
-export const QuickMessagesModal: React.FC<QuickMessagesModalProps> = ({ open, onClose }) => {
-  const [tab, setTab] = useState<'quote' | 'templates'>('quote');
+export const QuickMessagesModal: React.FC<QuickMessagesModalProps> = ({
+  open,
+  onClose,
+  settings,
+  onUpdate,
+}) => {
+  const [tab, setTab] = useState<'templates' | 'quote'>('templates');
 
-  // Unified quote builder
+  // Instant quote formatter (does not store personal customer records)
   const [custName, setCustName] = useState('');
   const [prodName, setProdName] = useState('');
   const [prodSize, setProdSize] = useState('');
@@ -54,81 +63,65 @@ export const QuickMessagesModal: React.FC<QuickMessagesModalProps> = ({ open, on
   lines.push(`در صورت تایید، لطفاً نام، شماره تماس و آدرس دقیق را ارسال بفرمایید.`);
 
   const unifiedQuote = lines.join('\n');
-
-  const quickTemplates = [
-    {
-      title: 'اندازه‌گیری دقیق پا (کفش چرم)',
-      text: `راهنمای اندازه‌گیری پا (امپراطور چرم):\n۱) روی برگ کاغذ کنار دیوار بایستید و پاشنه تا نوک بلندترین انگشت را علامت بزنید.\n۲) عصر اندازه بگیرید و هر دو پا را بسنجید (پای بزرگ‌تر ملاک است).\n۳) ۰٫۵ تا ۱ سانتی‌متر اضافه کنید؛ بین دو سایز، سایز بزرگ‌تر را انتخاب کنید.`,
-    },
-    {
-      title: 'اندازه‌گیری سایز کت و لباس چرم',
-      text: `برای انتخاب دقیق سایز کت/لباس چرم، لطفاً این ۴ اندازه را روی لباس نازک بگیرید و بفرستید:\n۱) دور سینه (cm)\n۲) دور کمر (cm)\n۳) قد لباس (cm)\n۴) قد آستین (cm)`,
-    },
-    {
-      title: 'اطلاعات ارسال و ثبت سفارش',
-      text: `لطفاً برای ثبت و ارسال بسته، این مشخصات را ارسال کنید:\n• نام و نام خانوادگی\n• شماره موبایل در دسترس\n• آدرس دقیق پستی\n• کد پستی ۱۰ رقمی`,
-    },
-    {
-      title: 'توصیه نگهداری و واکس چرم طبیعی',
-      text: `نکته نگهداری از چرم طبیعی: پس از استفاده در رطوبت، چرم را در دمای اتاق خشک کنید (نه کنار بخاری). هر ۳ تا ۴ ماه یک‌بار با کرم یا واکس مخصوص چرم تغذیه کنید تا نرم و بدون ترک بماند.`,
-    },
-  ];
+  const msgCount = (settings.quickMsgs || DEFAULT_QUICK_MESSAGES).length;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#1C1917] w-full sm:max-w-2xl max-h-[90vh] rounded-t-2xl sm:rounded-2xl border border-[#E7E2DA] dark:border-[#2E2925] text-[#1C1917] dark:text-[#F5F2EC] flex flex-col overflow-hidden"
+        className="bg-[#FAF5ED] dark:bg-[#1E130D] w-full sm:max-w-3xl max-h-[90vh] rounded-t-3xl sm:rounded-3xl border border-[#E3D3BE] dark:border-[#493223] text-[#22150D] dark:text-[#FAF2E6] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-[#E7E2DA] dark:border-[#2E2925] bg-[#FAF8F5] dark:bg-[#141210]">
-          <h3 className="text-base font-semibold flex items-center gap-2">
-            <MessageSquareText className="w-4 h-4 text-[#7C3F1D] dark:text-[#E59866]" />
-            <span>پیام‌های آماده و پیش‌فاکتور مشتری</span>
+        <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-[#E6D8C5] dark:border-[#3E2A1D] leather-surface text-[#FAF1E4]">
+          <h3 className="text-base font-bold flex items-center gap-2 text-[#F9D896]">
+            <MessageSquareText className="w-4 h-4 text-[#EAB967]" />
+            <span>پیام‌های آماده و سازنده پیش‌فاکتور</span>
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="بستن"
-            className="min-h-[40px] min-w-[40px] rounded-lg hover:bg-[#EFE9DF] dark:hover:bg-[#26221F] flex items-center justify-center text-[#57534E] dark:text-[#A8A29E]"
+            className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-[#3A2519] flex items-center justify-center text-[#EAB967]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex gap-1 p-2 border-b border-[#E7E2DA] dark:border-[#2E2925] bg-[#FAF8F5] dark:bg-[#141210]">
-          <button
-            type="button"
-            onClick={() => setTab('quote')}
-            className={`flex-1 min-h-[40px] text-xs sm:text-sm font-medium rounded-lg ${
-              tab === 'quote'
-                ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                : 'text-[#78716C] dark:text-[#A8A29E]'
-            }`}
-          >
-            سازنده‌ی پیش‌فاکتور پیامکی
-          </button>
+        <div className="flex gap-1.5 p-2 border-b border-[#E6D8C5] dark:border-[#3E2A1D] bg-[#F4EBDD] dark:bg-[#170F0A]">
           <button
             type="button"
             onClick={() => setTab('templates')}
-            className={`flex-1 min-h-[40px] text-xs sm:text-sm font-medium rounded-lg ${
+            className={`flex-1 min-h-[40px] text-xs sm:text-sm font-bold rounded-xl transition-colors ${
               tab === 'templates'
-                ? 'bg-white dark:bg-[#26221F] text-[#1C1917] dark:text-[#F5F2EC] shadow-xs'
-                : 'text-[#78716C] dark:text-[#A8A29E]'
+                ? 'gold-cta'
+                : 'text-[#6A523F] dark:text-[#C6B19A]'
             }`}
           >
-            پیام‌های پرکاربرد دایرکت ({toFaDigits(quickTemplates.length)})
+            پیام‌های آماده و قابل ویرایش ({toFaDigits(msgCount)})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('quote')}
+            className={`flex-1 min-h-[40px] text-xs sm:text-sm font-bold rounded-xl transition-colors ${
+              tab === 'quote'
+                ? 'gold-cta'
+                : 'text-[#6A523F] dark:text-[#C6B19A]'
+            }`}
+          >
+            سازنده‌ی پیش‌فاکتور متنی
           </button>
         </div>
 
         <div className="p-4 overflow-y-auto flex-1 space-y-4">
-          {tab === 'quote' ? (
+          {tab === 'templates' ? (
+            <QuickMessagesToolInner settings={settings} onUpdate={onUpdate} />
+          ) : (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <FieldLabel>نام مشتری</FieldLabel>
+                  <FieldLabel>عنوان خطاب (اختیاری)</FieldLabel>
                   <InputBox value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="مثلاً آقای رضایی" />
                 </div>
                 <div>
@@ -141,15 +134,15 @@ export const QuickMessagesModal: React.FC<QuickMessagesModalProps> = ({ open, on
                 </div>
                 <div>
                   <FieldLabel>قیمت کالا (تومان)</FieldLabel>
-                  <InputBox value={priceStr} onChange={(e) => setPriceStr(e.target.value)} placeholder="مثلاً ۵٬۸۰۰٬۰۰۰" />
+                  <InputBox value={priceStr} onChange={(e) => setPriceStr(formatLiveAmount(e.target.value))} placeholder="مثلاً ۵٬۸۰۰٬۰۰۰" />
                 </div>
                 <div>
                   <FieldLabel>بیعانه (اختیاری - تومان)</FieldLabel>
-                  <InputBox value={depStr} onChange={(e) => setDepStr(e.target.value)} placeholder="مثلاً ۱٬۵۰۰٬۰۰۰" />
+                  <InputBox value={depStr} onChange={(e) => setDepStr(formatLiveAmount(e.target.value))} placeholder="مثلاً ۱٬۵۰۰٬۰۰۰" />
                 </div>
                 <div>
                   <FieldLabel>هزینه ارسال (تومان)</FieldLabel>
-                  <InputBox value={shipStr} onChange={(e) => setShipStr(e.target.value)} placeholder="مثلاً ۹۵٬۰۰۰" />
+                  <InputBox value={shipStr} onChange={(e) => setShipStr(formatLiveAmount(e.target.value))} placeholder="مثلاً ۹۵٬۰۰۰" />
                 </div>
                 <div>
                   <FieldLabel>روش پرداخت</FieldLabel>
@@ -167,29 +160,10 @@ export const QuickMessagesModal: React.FC<QuickMessagesModalProps> = ({ open, on
                 </div>
               </div>
 
-              <div className="bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#2E2925] rounded-lg p-3 text-xs sm:text-sm whitespace-pre-line leading-relaxed">
+              <div className="bg-[#FFFDF9] dark:bg-[#140C08] border border-[#E1D0BA] dark:border-[#493223] rounded-2xl p-3.5 text-xs sm:text-sm whitespace-pre-line leading-relaxed">
                 {unifiedQuote}
               </div>
-              <CopyButton text={unifiedQuote} label="کپی پیام کامل برای ارسال به مشتری" />
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {quickTemplates.map((tpl) => (
-                <div
-                  key={tpl.title}
-                  className="p-3 bg-[#FAF8F5] dark:bg-[#141210] border border-[#E7E2DA] dark:border-[#2E2925] rounded-xl space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-[#5C2D12] dark:text-[#E59866]">
-                      {tpl.title}
-                    </h4>
-                    <CopyButton text={tpl.text} label="کپی پیام" className="!min-h-[36px] !px-2.5 !text-xs" />
-                  </div>
-                  <p className="text-xs text-[#44403C] dark:text-[#C4BDB5] whitespace-pre-line leading-relaxed">
-                    {tpl.text}
-                  </p>
-                </div>
-              ))}
+              <CopyButton text={unifiedQuote} label="کپی پیام کامل" fullWidth />
             </div>
           )}
         </div>

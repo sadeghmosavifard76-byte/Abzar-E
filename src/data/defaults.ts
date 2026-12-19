@@ -92,7 +92,23 @@ export interface CareReminder {
   done: boolean;
 }
 
+export type QuickMessageCategory =
+  | 'سفارش و قیمت'
+  | 'سایز و اندازه'
+  | 'ارسال و پیگیری'
+  | 'مراقبت چرم'
+  | 'عمومی';
+
+export interface QuickMessageItem {
+  id: string;
+  title: string;
+  category: QuickMessageCategory;
+  body: string;
+  isDefault?: boolean;
+}
+
 export interface SettingsState {
+  schemaVersion?: number;
   // Existing S keys preserved
   mg: number;   // default profit margin %
   ex: number;   // default extra cost
@@ -134,9 +150,56 @@ export interface SettingsState {
   holidays: string[];
   leatherInfo: LeatherTypeRow[];
   careList: CareReminder[];
+  quickMsgs: QuickMessageItem[];
 }
 
+export const DEFAULT_QUICK_MESSAGES: QuickMessageItem[] = [
+  {
+    id: 'msg_foot',
+    title: 'اندازه‌گیری دقیق پا (کفش چرم)',
+    category: 'سایز و اندازه',
+    isDefault: true,
+    body: 'راهنمای اندازه‌گیری پا (امپراطور چرم):\n۱) روی برگ کاغذ کنار دیوار بایستید و پاشنه تا نوک بلندترین انگشت را علامت بزنید.\n۲) عصر اندازه بگیرید و هر دو پا را بسنجید (پای بزرگ‌تر ملاک است).\n۳) ۰٫۵ تا ۱ سانتی‌متر اضافه کنید؛ بین دو سایز، سایز بزرگ‌تر را انتخاب کنید.',
+  },
+  {
+    id: 'msg_jacket',
+    title: 'اندازه‌گیری سایز کت و لباس چرم',
+    category: 'سایز و اندازه',
+    isDefault: true,
+    body: 'برای انتخاب دقیق سایز {نام_محصول} چرم، لطفاً این ۴ اندازه را روی لباس نازک بگیرید و بفرستید:\n۱) دور سینه (cm)\n۲) دور کمر (cm)\n۳) قد لباس (cm)\n۴) قد آستین (cm)',
+  },
+  {
+    id: 'msg_price_quote',
+    title: 'اعلام قیمت و ثبت سفارش محصول',
+    category: 'سفارش و قیمت',
+    isDefault: true,
+    body: 'سلام وقت‌بخیر،\nمشخصات سفارش پیشنهادی از «امپراطور چرم»:\n• محصول: {نام_محصول} (سایز {سایز})\n• مبلغ قابل پرداخت: {مبلغ} تومان\nبرای ثبت و ارسال، لطفاً نام، شماره تماس، آدرس دقیق و کد پستی ۱۰ رقمی را ارسال فرمایید.',
+  },
+  {
+    id: 'msg_order_ship',
+    title: 'اطلاعات ارسال و ثبت سفارش',
+    category: 'ارسال و پیگیری',
+    isDefault: true,
+    body: 'لطفاً برای ثبت و ارسال بسته، این مشخصات را ارسال کنید:\n• نام و نام خانوادگی\n• شماره موبایل در دسترس\n• آدرس دقیق پستی\n• کد پستی ۱۰ رقمی',
+  },
+  {
+    id: 'msg_tracking',
+    title: 'ارسال کد رهگیری مرسوله',
+    category: 'ارسال و پیگیری',
+    isDefault: true,
+    body: 'سفارش {نام_محصول} شما تحویل پست/تیپاکس شد.\nکد رهگیری مرسوله: {کد_رهگیری}\nاز همراهی شما با امپراطور چرم سپاسگزاریم.',
+  },
+  {
+    id: 'msg_care',
+    title: 'توصیه نگهداری و واکس چرم طبیعی',
+    category: 'مراقبت چرم',
+    isDefault: true,
+    body: 'نکته نگهداری از چرم طبیعی: پس از استفاده در رطوبت، چرم را در دمای اتاق خشک کنید (نه کنار بخاری). هر ۳ تا ۴ ماه یک‌بار با کرم یا واکس مخصوص چرم تغذیه کنید تا نرم و بدون ترک بماند.',
+  },
+];
+
 export const DEFAULT_SETTINGS: SettingsState = {
+  schemaVersion: 2,
   mg: 25,
   ex: 50000,
   rd: 10000,
@@ -145,7 +208,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   theme: 'light',
   role: 'مدیر',
   accessT: true,
-  favs: ['price', 'jacket', 'shoe2'],
+  favs: ['price', 'jacket', 'shoe2', 'messages'],
   collapsed: {},
 
   // No hardcoded platform fees! Owner fills exact fee %
@@ -341,11 +404,15 @@ export const DEFAULT_SETTINGS: SettingsState = {
   ],
 
   careList: [],
+  quickMsgs: DEFAULT_QUICK_MESSAGES,
 };
 
 export interface ToolMeta {
   id: string;
   title: string;
+  shortTitle?: string;
+  desc: string;
+  example?: string;
   icon: string;
   group: 'finance' | 'sizing' | 'garment' | 'ops' | 'care' | 'file';
   wide?: boolean;
@@ -355,42 +422,270 @@ export interface ToolMeta {
 
 export const TOOLS_META: ToolMeta[] = [
   // Finance
-  { id: 'price', title: 'قیمت‌گذاری با سود از قیمت فروش', icon: '🧮', group: 'finance', wide: true, keywords: 'قیمت فروش سود خرید رند مارجین' },
-  { id: 'batch', title: 'قیمت‌گذاری گروهی', icon: '📋', group: 'finance', wide: true, keywords: 'لیست گروهی عمده قیمت' },
-  { id: 'disc', title: 'تخفیف و ارزش افزوده', icon: '🏷️', group: 'finance', keywords: 'تخفیف مالیات ارزش افزوده vat' },
-  { id: 'unit', title: 'تومان ↔ ریال', icon: '💱', group: 'finance', keywords: 'تبدیل تومان ریال واحد' },
-  { id: 'bnpl', title: 'قیمت‌گذاری با کارمزد اقساط', icon: '💳', group: 'finance', restricted: true, keywords: 'اسنپ پی دیجی پی ترب پی اقساط کارمزد' },
-  { id: 'breakeven', title: 'نقطه‌ی سربه‌سر تخفیف', icon: '⚖️', group: 'finance', restricted: true, keywords: 'سربه‌سر کمپین تخفیف حاشیه سود' },
-  { id: 'order', title: 'سود یک سفارش چندقلمی', icon: '🧾', group: 'finance', restricted: true, keywords: 'سفارش چند قلمی فاکتور سود خالص' },
-  { id: 'deposit', title: 'بیعانه و قسط', icon: '💰', group: 'finance', keywords: 'بیعانه قسط پیش پرداخت' },
-  { id: 'words', title: 'مبلغ به حروف', icon: '🔤', group: 'finance', keywords: 'حروف فارسی فاکتور رسید چک' },
+  {
+    id: 'price',
+    title: 'قیمت‌گذاری با سود از قیمت فروش',
+    shortTitle: 'قیمت‌گذاری',
+    desc: 'محاسبه قیمت فروش بر اساس درصد سود از قیمت نهایی و هزینه اضافه، یا برعکس (سقف قیمت خرید).',
+    example: 'خرید ۲٬۰۰۰٬۰۰۰ + هزینه ۵۰٬۰۰۰ با سود ۲۵٪ ← ۲٬۷۴۰٬۰۰۰ تومان',
+    icon: '🧮',
+    group: 'finance',
+    wide: true,
+    keywords: 'قیمت فروش سود خرید رند مارجین',
+  },
+  {
+    id: 'batch',
+    title: 'قیمت‌گذاری گروهی',
+    desc: 'تبدیل هم‌زمان چند خط قیمت خرید به قیمت فروش بر پایه تنظیمات سود و رُند کردن.',
+    example: 'کت چرم - ۴٬۵۰۰٬۰۰۰',
+    icon: '📋',
+    group: 'finance',
+    wide: true,
+    keywords: 'لیست گروهی عمده قیمت',
+  },
+  {
+    id: 'disc',
+    title: 'تخفیف و ارزش افزوده',
+    shortTitle: 'تخفیف و مالیات',
+    desc: 'محاسبه مبلغ تخفیف، قیمت نهایی پس از کسر تخفیف، ارزش افزوده و سود واقعی.',
+    icon: '🏷️',
+    group: 'finance',
+    keywords: 'تخفیف مالیات ارزش افزوده vat',
+  },
+  {
+    id: 'unit',
+    title: 'تومان ↔ ریال',
+    desc: 'تبدیل سریع تومان به ریال و برعکس همراه با معادل حروفی برای فاکتور و چک.',
+    icon: '💱',
+    group: 'finance',
+    keywords: 'تبدیل تومان ریال واحد',
+  },
+  {
+    id: 'bnpl',
+    title: 'قیمت‌گذاری با کارمزد اقساط',
+    shortTitle: 'کارمزد اقساط',
+    desc: 'محاسبه قیمت فروش برای سرویس‌های اعتباری (اسنپ‌پی، دیجی‌پی، ترب‌پی) با حفظ سود خالص.',
+    icon: '💳',
+    group: 'finance',
+    restricted: true,
+    keywords: 'اسنپ پی دیجی پی ترب پی اقساط کارمزد',
+  },
+  {
+    id: 'breakeven',
+    title: 'نقطه‌ی سربه‌سر تخفیف',
+    shortTitle: 'سربه‌سر تخفیف',
+    desc: 'نشان می‌دهد برای جبران یک تخفیف درصدی، چند درصد یا چند برابر بیشتر باید بفروشید.',
+    icon: '⚖️',
+    group: 'finance',
+    restricted: true,
+    keywords: 'سربه‌سر کمپین تخفیف حاشیه سود',
+  },
+  {
+    id: 'order',
+    title: 'سود یک سفارش چندقلمی',
+    shortTitle: 'سود سفارش',
+    desc: 'محاسبه جمع فروش، هزینه کالا و ارسال و سود خالص یک سبد خرید چندقلمی.',
+    icon: '🧾',
+    group: 'finance',
+    restricted: true,
+    keywords: 'سفارش چند قلمی فاکتور سود خالص',
+  },
+  {
+    id: 'deposit',
+    title: 'بیعانه و قسط',
+    desc: 'محاسبه مبلغ بیعانه (درصدی یا ثابت)، مانده تسویه و مبلغ هر قسط برای ارسال به مشتری.',
+    icon: '💰',
+    group: 'finance',
+    keywords: 'بیعانه قسط پیش پرداخت',
+  },
+  {
+    id: 'words',
+    title: 'مبلغ به حروف',
+    desc: 'تبدیل ارقام تا ۱۵ رقم به حروف استاندارد فارسی به تومان و ریال برای چک و رسید.',
+    icon: '🔤',
+    group: 'finance',
+    keywords: 'حروف فارسی فاکتور رسید چک',
+  },
 
   // Sizing
-  { id: 'shoe', title: 'سایز کفش و طول پا', icon: '👟', group: 'sizing', keywords: 'کفش طول پا eu سانتی متر' },
-  { id: 'shoe2', title: 'جدول سایز کفش کامل', icon: '👞', group: 'sizing', keywords: 'جدول کفش uk us eu عرض پا زنانه مردانه' },
-  { id: 'footguide', title: 'راهنمای اندازه‌گیری پا برای مشتری', icon: '📏', group: 'sizing', keywords: 'اندازه پا پیام مشتری راهنما' },
-  { id: 'belt', title: 'سایز کمربند', icon: '🪢', group: 'sizing', keywords: 'کمربند دور کمر سوراخ شلوار' },
-  { id: 'glove', title: 'سایز دستکش', icon: '🧤', group: 'sizing', keywords: 'دستکش کف دست انگشت وسط' },
-  { id: 'bag', title: 'ابعاد کیف و جا شدن لپ‌تاپ', icon: '💼', group: 'sizing', keywords: 'کیف لپ تاپ تبلت a4 ابعاد' },
+  {
+    id: 'shoe',
+    title: 'سایز کفش و طول پا',
+    shortTitle: 'سایز کفش',
+    desc: 'تبدیل دوطرفه‌ی سایز کفش اروپایی (EU) و طول پا بر حسب سانتی‌متر.',
+    icon: '👟',
+    group: 'sizing',
+    keywords: 'کفش طول پا eu سانتی متر',
+  },
+  {
+    id: 'shoe2',
+    title: 'جدول سایز کفش کامل',
+    shortTitle: 'جدول کفش',
+    desc: 'یافتن دقیق معادل EU / UK / US و طول پا با بررسی عرض پا برای زنانه، مردانه و بچگانه.',
+    icon: '👞',
+    group: 'sizing',
+    keywords: 'جدول کفش uk us eu عرض پا زنانه مردانه',
+  },
+  {
+    id: 'footguide',
+    title: 'راهنمای اندازه‌گیری پا برای مشتری',
+    shortTitle: 'راهنمای پا',
+    desc: 'متن آماده و دقیق آموزش اندازه‌گیری پا همراه با پیشنهاد سایز بر اساس طول و عرض پا.',
+    icon: '📏',
+    group: 'sizing',
+    keywords: 'اندازه پا پیام مشتری راهنما',
+  },
+  {
+    id: 'belt',
+    title: 'سایز کمربند',
+    desc: 'تبدیل دور کمر یا سایز شلوار (اینچ) به سایز کمربند و فاصله سگک تا سوراخ مرکزی.',
+    icon: '🪢',
+    group: 'sizing',
+    keywords: 'کمربند دور کمر سوراخ شلوار',
+  },
+  {
+    id: 'glove',
+    title: 'سایز دستکش',
+    desc: 'تعیین سایز حرفی و عددی دستکش چرمی بر اساس دور کف دست یا طول انگشت وسط.',
+    icon: '🧤',
+    group: 'sizing',
+    keywords: 'دستکش کف دست انگشت وسط',
+  },
+  {
+    id: 'bag',
+    title: 'ابعاد کیف و جا شدن لپ‌تاپ',
+    shortTitle: 'ابعاد کیف',
+    desc: 'بررسی جا شدن لپ‌تاپ، تبلت یا برگه A4 در ابعاد داخلی کیف با لحاظ حاشیه زیپ.',
+    icon: '💼',
+    group: 'sizing',
+    keywords: 'کیف لپ تاپ تبلت a4 ابعاد',
+  },
 
   // Garment
-  { id: 'jacket', title: 'سایز کت، ژاکت و پالتوی چرم', icon: '🧥', group: 'garment', keywords: 'کت ژاکت پالتو چرم دور سینه آستر' },
-  { id: 'garment', title: 'چک‌کردن اندازه‌ی لباس با اندازه‌ی همین لباس', icon: '📐', group: 'garment', keywords: 'اندازه لباس کت زیر بغل آستین شانه مرجوعی' },
-  { id: 'pants', title: 'شلوار و دامن چرم', icon: '👖', group: 'garment', keywords: 'شلوار دامن چرم کمر باسن قد داخل پا' },
-  { id: 'fitchat', title: 'پیام آماده‌ی راهنمای سایز لباس', icon: '💬', group: 'garment', keywords: 'پیام سایز لباس مشتری چت' },
+  {
+    id: 'jacket',
+    title: 'سایز کت، ژاکت و پالتوی چرم',
+    shortTitle: 'سایز کت چرم',
+    desc: 'پیشنهاد سایز EU و حرفی با درنظرگرفتن لباس زیرین، آستر ضخیم، نوع چرم و مرز جدول.',
+    icon: '🧥',
+    group: 'garment',
+    keywords: 'کت ژاکت پالتو چرم دور سینه آستر',
+  },
+  {
+    id: 'garment',
+    title: 'چک‌کردن اندازه‌ی لباس با اندازه‌ی همین لباس',
+    shortTitle: 'تطبیق لباس',
+    desc: 'مقایسه اندازه‌های تخت کتِ خوش‌تن با ابعاد مدل فروشگاه برای کاهش مرجوعی.',
+    icon: '📐',
+    group: 'garment',
+    keywords: 'اندازه لباس کت زیر بغل آستین شانه مرجوعی',
+  },
+  {
+    id: 'pants',
+    title: 'شلوار و دامن چرم',
+    desc: 'پیشنهاد سایز بر اساس دور کمر، دور باسن و قد داخل پا (Inseam) یا قد دامن.',
+    icon: '👖',
+    group: 'garment',
+    keywords: 'شلوار دامن چرم کمر باسن قد داخل پا',
+  },
+  {
+    id: 'fitchat',
+    title: 'پیام آماده‌ی راهنمای سایز لباس',
+    shortTitle: 'پیام سایز لباس',
+    desc: 'متن آماده برای دریافت ۴ اندازه اصلی لباس از مشتری پیش از ارسال.',
+    icon: '💬',
+    group: 'garment',
+    keywords: 'پیام سایز لباس مشتری چت',
+  },
 
   // Ops
-  { id: 'ship', title: 'هزینه‌ی ارسال', icon: '🚚', group: 'ops', keywords: 'پست پیشتاز تیپاکس پیک وزن حجمی تعرفه' },
-  { id: 'weight', title: 'وزن و جعبه‌ی مناسب', icon: '📦', group: 'ops', keywords: 'وزن کارتن جعبه بسته بندی' },
-  { id: 'leather', title: 'مصرف چرم برای سفارش اختصاصی', icon: '✂️', group: 'ops', restricted: true, keywords: 'مصرف چرم فوت متر پرت اختصاصی' },
-  { id: 'eta', title: 'تاریخ تحویل تقریبی', icon: '📅', group: 'ops', keywords: 'تحویل شمسی تعطیلات پست ارسال' },
+  {
+    id: 'ship',
+    title: 'هزینه‌ی ارسال',
+    desc: 'محاسبه وزن حجمی، وزن مؤثر و هزینه ارسال از روی جدول تعرفه‌های قابل ویرایش فروشگاه.',
+    icon: '🚚',
+    group: 'ops',
+    keywords: 'پست پیشتاز تیپاکس پیک وزن حجمی تعرفه',
+  },
+  {
+    id: 'weight',
+    title: 'وزن و جعبه‌ی مناسب',
+    shortTitle: 'وزن و جعبه',
+    desc: 'جمع وزن اقلام سفارش به‌علاوه وزن کارتن و پیشنهاد سایز کارتن مناسب پست.',
+    icon: '📦',
+    group: 'ops',
+    keywords: 'وزن کارتن جعبه بسته بندی',
+  },
+  {
+    id: 'leather',
+    title: 'مصرف چرم برای سفارش اختصاصی',
+    shortTitle: 'مصرف چرم',
+    desc: 'برآورد متراژ چرم خام موردنیاز (فوت/متر مربع) با احتساب ضریب پرت برش و هزینه مواد.',
+    icon: '✂️',
+    group: 'ops',
+    restricted: true,
+    keywords: 'مصرف چرم فوت متر پرت اختصاصی',
+  },
+  {
+    id: 'eta',
+    title: 'تاریخ تحویل تقریبی',
+    shortTitle: 'تاریخ تحویل',
+    desc: 'محاسبه بازه تاریخ تحویل شمسی با کسر جمعه‌ها و روزهای تعطیل رسمی ثبت‌شده.',
+    icon: '📅',
+    group: 'ops',
+    keywords: 'تحویل شمسی تعطیلات پست ارسال',
+  },
 
-  // Care
-  { id: 'care', title: 'یادآور مراقبت از چرم', icon: '🧽', group: 'care', keywords: 'مراقبت واکس کرم یادآور مشتری پیام' },
-  { id: 'leathertype', title: 'راهنمای نوع چرم', icon: '🐑', group: 'care', keywords: 'گوسفندی بزی گاوی بوفالو نبوک جیر' },
+  // Care & Messaging
+  {
+    id: 'messages',
+    title: 'پیام‌های آماده و قابل ویرایش',
+    shortTitle: 'پیام‌های آماده',
+    desc: 'جست‌وجو، دسته‌بندی، ویرایش، افزودن پیام جدید و پرکردن سریع جای‌نگهدارهای محصول و مبلغ.',
+    icon: '💬',
+    group: 'care',
+    wide: true,
+    keywords: 'پیام آماده دایرکت واتساپ پاسخ مشتری جای نگهدار متن کپی',
+  },
+  {
+    id: 'care',
+    title: 'محاسبه زمان مراقبت و پیام نگهداری چرم',
+    shortTitle: 'زمان مراقبت',
+    desc: 'تعیین زمان پیشنهادی واکس و کرم چرم بر اساس تاریخ خرید و نوع محصول همراه با متن راهنما.',
+    icon: '🧽',
+    group: 'care',
+    keywords: 'مراقبت واکس کرم یادآور پیام نگهداری',
+  },
+  {
+    id: 'leathertype',
+    title: 'راهنمای نوع چرم',
+    shortTitle: 'انواع چرم',
+    desc: 'مقایسه ویژگی نرمی، دوام، میزان جا باز کردن و روش مراقبت انواع چرم طبیعی.',
+    icon: '🐑',
+    group: 'care',
+    keywords: 'گوسفندی بزی گاوی بوفالو نبوک جیر',
+  },
 
-  // File
-  { id: 'pdf', title: 'ویرایشگر PDF فارسی و رسید پستی', icon: '📄', group: 'file', wide: true, keywords: 'pdf رسید پستی چاپ فاکتور' },
+  // File, Barcode & Receipt
+  {
+    id: 'barcode',
+    title: 'بارکدخوان و خوانش کد محصول/مرسوله',
+    shortTitle: 'بارکدخوان',
+    desc: 'اسکن بارکد و QR با دوربین (با اجازه کاربر)، خواندن از تصویر یا ورود دستی و کپی کد.',
+    icon: '📷',
+    group: 'file',
+    keywords: 'بارکد اسکن دوربین qr کد رهگیری محصول',
+  },
+  {
+    id: 'pdf',
+    title: 'خواندن PDF فارسی و رسید پستی',
+    shortTitle: 'PDF و رسید',
+    desc: 'نمایش و استخراج متن فایل PDF به‌صورت کاملاً آفلاین، انتقال یک‌کلیک به رسید پستی، بررسی کدپستی ۱۰ رقمی و چاپ A4 یا ۱۰×۱۵.',
+    icon: '📄',
+    group: 'file',
+    wide: true,
+    keywords: 'pdf رسید پستی چاپ فاکتور کدپستی آدرس',
+  },
 ];
 
 export const GROUPS_META = [
@@ -398,25 +693,310 @@ export const GROUPS_META = [
   { id: 'sizing', title: 'سایز و اندازه‌گیری (کفش و اکسسوری)' },
   { id: 'garment', title: 'لباس چرمی' },
   { id: 'ops', title: 'ارسال و تولید' },
-  { id: 'care', title: 'چرم و مراقبت مشتری' },
-  { id: 'file', title: 'فایل و رسید پستی (PDF)' },
+  { id: 'care', title: 'چرم، مراقبت و پیام‌ها' },
+  { id: 'file', title: 'بارکد، رسید پستی و PDF' },
 ] as const;
 
 const STORAGE_KEY = 'emperor_leather_S_v1';
+
+const VALID_ROLES: UserRole[] = ['مدیر', 'حسابدار', 'کارشناس فروش'];
+const VALID_MSG_CATS: QuickMessageCategory[] = [
+  'سفارش و قیمت',
+  'سایز و اندازه',
+  'ارسال و پیگیری',
+  'مراقبت چرم',
+  'عمومی',
+];
+
+function isPlainObj(v: unknown): v is Record<string, unknown> {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function numOr(v: unknown, fallback: number, min = -Infinity, max = Infinity): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function strOr(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : fallback;
+}
+
+function sanitizeArray<T>(
+  raw: unknown,
+  fallback: T[],
+  mapFn: (item: Record<string, unknown>, idx: number) => T | null,
+  allowEmpty = true
+): T[] {
+  if (!Array.isArray(raw)) return fallback;
+  const out: T[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!isPlainObj(item)) continue;
+    const mapped = mapFn(item, i);
+    if (mapped !== null) out.push(mapped);
+  }
+  if (!allowEmpty && out.length === 0) return fallback;
+  return out;
+}
+
+export function sanitizeSettings(raw: unknown): SettingsState {
+  if (!isPlainObj(raw)) return DEFAULT_SETTINGS;
+
+  const shoeRaw = isPlainObj(raw.shoeTbl) ? raw.shoeTbl : {};
+  const mapShoe = (r: Record<string, unknown>): ShoeRow | null => {
+    const eu = numOr(r.eu, NaN, 10, 60);
+    const cm = numOr(r.cm, NaN, 8, 45);
+    if (!Number.isFinite(eu) || !Number.isFinite(cm)) return null;
+    return {
+      eu,
+      uk: numOr(r.uk, 0, 0, 30),
+      us: numOr(r.us, 0, 0, 30),
+      cm,
+    };
+  };
+
+  const jacketRaw = isPlainObj(raw.jacketTbl) ? raw.jacketTbl : {};
+  const mapJacket = (r: Record<string, unknown>): JacketRow | null => {
+    const eu = numOr(r.eu, NaN, 20, 80);
+    const chestMin = numOr(r.chestMin, NaN, 40, 200);
+    const chestMax = numOr(r.chestMax, NaN, 40, 220);
+    if (!Number.isFinite(eu) || !Number.isFinite(chestMin) || !Number.isFinite(chestMax)) return null;
+    const row: JacketRow = {
+      eu,
+      letter: strOr(r.letter, String(eu)),
+      chestMin,
+      chestMax: Math.max(chestMin, chestMax),
+    };
+    if (r.waistMin !== undefined) row.waistMin = numOr(r.waistMin, 60, 30, 200);
+    if (r.waistMax !== undefined) row.waistMax = numOr(r.waistMax, 70, 30, 220);
+    return row;
+  };
+
+  const pantsRaw = isPlainObj(raw.pantsTbl) ? raw.pantsTbl : {};
+  const mapPants = (r: Record<string, unknown>): PantsRow | null => {
+    const eu = numOr(r.eu, NaN, 20, 80);
+    const waistMax = numOr(r.waistMax, NaN, 40, 200);
+    const hipMax = numOr(r.hipMax, NaN, 50, 220);
+    if (!Number.isFinite(eu) || !Number.isFinite(waistMax) || !Number.isFinite(hipMax)) return null;
+    return {
+      eu,
+      inchSize: numOr(r.inchSize, 30, 15, 70),
+      waistMin: numOr(r.waistMin, Math.max(40, waistMax - 4), 30, 200),
+      waistMax,
+      hipMin: numOr(r.hipMin, Math.max(50, hipMax - 4), 40, 220),
+      hipMax,
+      inseam: numOr(r.inseam, 80, 30, 130),
+    };
+  };
+
+  const shipRaw = isPlainObj(raw.shipTbl) ? raw.shipTbl : {};
+  const mapShip = (r: Record<string, unknown>): ShipTier | null => {
+    const maxKg = numOr(r.maxKg, NaN, 0.05, 1000);
+    const price = numOr(r.price, NaN, 0, 1e10);
+    if (!Number.isFinite(maxKg) || !Number.isFinite(price)) return null;
+    return { maxKg, price };
+  };
+
+  const collapsedClean: Record<string, boolean> = {};
+  if (isPlainObj(raw.collapsed)) {
+    for (const [k, v] of Object.entries(raw.collapsed)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      if (typeof v === 'boolean') collapsedClean[k] = v;
+    }
+  }
+
+  return {
+    schemaVersion: 2,
+    mg: numOr(raw.mg, DEFAULT_SETTINGS.mg, 0, 94.9),
+    ex: numOr(raw.ex, DEFAULT_SETTINGS.ex, 0, 1e12),
+    rd: [0, 1000, 10000, 50000].includes(numOr(raw.rd, DEFAULT_SETTINGS.rd))
+      ? numOr(raw.rd, DEFAULT_SETTINGS.rd)
+      : DEFAULT_SETTINGS.rd,
+    vat: numOr(raw.vat, DEFAULT_SETTINGS.vat, 0, 100),
+    theme: raw.theme === 'dark' ? 'dark' : 'light',
+    role: VALID_ROLES.includes(raw.role as UserRole) ? (raw.role as UserRole) : DEFAULT_SETTINGS.role,
+    accessT: typeof raw.accessT === 'boolean' ? raw.accessT : DEFAULT_SETTINGS.accessT,
+    favs: Array.isArray(raw.favs)
+      ? raw.favs.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, 40)
+      : DEFAULT_SETTINGS.favs,
+    collapsed: collapsedClean,
+    bnpl: sanitizeArray(
+      raw.bnpl,
+      DEFAULT_SETTINGS.bnpl,
+      (item, idx) => {
+        const name = strOr(item.name).trim();
+        if (!name) return null;
+        return {
+          id: strOr(item.id, `bnpl_${idx}`),
+          name,
+          fee: strOr(item.fee, ''),
+        };
+      },
+      true
+    ),
+    shoeTbl: {
+      women: sanitizeArray(shoeRaw.women, DEFAULT_SETTINGS.shoeTbl.women, mapShoe, false),
+      men: sanitizeArray(shoeRaw.men, DEFAULT_SETTINGS.shoeTbl.men, mapShoe, false),
+      kids: sanitizeArray(shoeRaw.kids, DEFAULT_SETTINGS.shoeTbl.kids, mapShoe, false),
+    },
+    beltTbl: sanitizeArray(
+      raw.beltTbl,
+      DEFAULT_SETTINGS.beltTbl,
+      (r) => {
+        const waistMin = numOr(r.waistMin, NaN, 30, 200);
+        const waistMax = numOr(r.waistMax, NaN, 30, 220);
+        const beltSize = numOr(r.beltSize, NaN, 40, 200);
+        if (!Number.isFinite(waistMin) || !Number.isFinite(waistMax) || !Number.isFinite(beltSize)) return null;
+        return {
+          waistMin,
+          waistMax: Math.max(waistMin, waistMax),
+          pantSize: strOr(r.pantSize, '—'),
+          beltSize,
+        };
+      },
+      false
+    ),
+    gloveTbl: sanitizeArray(
+      raw.gloveTbl,
+      DEFAULT_SETTINGS.gloveTbl,
+      (r) => {
+        const label = strOr(r.label).trim();
+        const palmMin = numOr(r.palmMin, NaN, 5, 40);
+        const palmMax = numOr(r.palmMax, NaN, 5, 45);
+        if (!label || !Number.isFinite(palmMin) || !Number.isFinite(palmMax)) return null;
+        return {
+          label,
+          numSize: strOr(r.numSize, label),
+          palmMin,
+          palmMax: Math.max(palmMin, palmMax),
+          fingerMin: numOr(r.fingerMin, 7, 3, 20),
+          fingerMax: numOr(r.fingerMax, 8, 3, 25),
+        };
+      },
+      false
+    ),
+    bagDev: sanitizeArray(
+      raw.bagDev,
+      DEFAULT_SETTINGS.bagDev,
+      (r, idx) => {
+        const name = strOr(r.name).trim();
+        const length = numOr(r.length, NaN, 1, 200);
+        const width = numOr(r.width, NaN, 1, 200);
+        if (!name || !Number.isFinite(length) || !Number.isFinite(width)) return null;
+        return {
+          id: strOr(r.id, `dev_${idx}`),
+          name,
+          length,
+          width,
+          thickness: numOr(r.thickness, 2, 0.1, 100),
+        };
+      },
+      false
+    ),
+    jacketTbl: {
+      men: sanitizeArray(jacketRaw.men, DEFAULT_SETTINGS.jacketTbl.men, mapJacket, false),
+      women: sanitizeArray(jacketRaw.women, DEFAULT_SETTINGS.jacketTbl.women, mapJacket, false),
+    },
+    pantsTbl: {
+      men: sanitizeArray(pantsRaw.men, DEFAULT_SETTINGS.pantsTbl.men, mapPants, false),
+      women: sanitizeArray(pantsRaw.women, DEFAULT_SETTINGS.pantsTbl.women, mapPants, false),
+    },
+    shipTbl: {
+      post: sanitizeArray(shipRaw.post, DEFAULT_SETTINGS.shipTbl.post, mapShip, true),
+      tipax: sanitizeArray(shipRaw.tipax, DEFAULT_SETTINGS.shipTbl.tipax, mapShip, true),
+      courier: sanitizeArray(shipRaw.courier, DEFAULT_SETTINGS.shipTbl.courier, mapShip, true),
+    },
+    weightTbl: sanitizeArray(
+      raw.weightTbl,
+      DEFAULT_SETTINGS.weightTbl,
+      (r, idx) => {
+        const name = strOr(r.name).trim();
+        const grams = numOr(r.grams, NaN, 1, 100000);
+        if (!name || !Number.isFinite(grams)) return null;
+        return { id: strOr(r.id, `w_${idx}`), name, grams };
+      },
+      false
+    ),
+    leatherCons: sanitizeArray(
+      raw.leatherCons,
+      DEFAULT_SETTINGS.leatherCons,
+      (r, idx) => {
+        const name = strOr(r.name).trim();
+        const sqft = numOr(r.sqft, NaN, 0.1, 1000);
+        const sqm = numOr(r.sqm, NaN, 0.01, 200);
+        if (!name || !Number.isFinite(sqft) || !Number.isFinite(sqm)) return null;
+        return { id: strOr(r.id, `lc_${idx}`), name, sqft, sqm };
+      },
+      false
+    ),
+    holidays: Array.isArray(raw.holidays)
+      ? raw.holidays.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      : DEFAULT_SETTINGS.holidays,
+    leatherInfo: sanitizeArray(
+      raw.leatherInfo,
+      DEFAULT_SETTINGS.leatherInfo,
+      (r, idx) => {
+        const name = strOr(r.name).trim();
+        if (!name) return null;
+        return {
+          id: strOr(r.id, `li_${idx}`),
+          name,
+          softness: strOr(r.softness, ''),
+          durability: strOr(r.durability, ''),
+          stretch: strOr(r.stretch, ''),
+          care: strOr(r.care, ''),
+        };
+      },
+      false
+    ),
+    careList: sanitizeArray(
+      raw.careList,
+      DEFAULT_SETTINGS.careList,
+      (r, idx) => {
+        const customer = strOr(r.customer).trim();
+        const product = strOr(r.product).trim();
+        const dueDate = strOr(r.dueDate).trim();
+        if (!customer || !product || !dueDate) return null;
+        return {
+          id: strOr(r.id, `care_${idx}`),
+          customer,
+          product,
+          buyDate: strOr(r.buyDate, dueDate),
+          dueDate,
+          done: Boolean(r.done),
+        };
+      },
+      true
+    ),
+    quickMsgs: sanitizeArray(
+      raw.quickMsgs,
+      DEFAULT_SETTINGS.quickMsgs,
+      (r, idx) => {
+        const title = strOr(r.title).trim();
+        const body = strOr(r.body).trim();
+        if (!title || !body) return null;
+        const cat = VALID_MSG_CATS.includes(r.category as QuickMessageCategory)
+          ? (r.category as QuickMessageCategory)
+          : 'عمومی';
+        return {
+          id: strOr(r.id, `msg_${idx}`),
+          title,
+          category: cat,
+          body,
+          isDefault: Boolean(r.isDefault),
+        };
+      },
+      false
+    ),
+  };
+}
 
 export function loadSettings(): SettingsState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      shoeTbl: { ...DEFAULT_SETTINGS.shoeTbl, ...(parsed.shoeTbl || {}) },
-      jacketTbl: { ...DEFAULT_SETTINGS.jacketTbl, ...(parsed.jacketTbl || {}) },
-      pantsTbl: { ...DEFAULT_SETTINGS.pantsTbl, ...(parsed.pantsTbl || {}) },
-      shipTbl: { ...DEFAULT_SETTINGS.shipTbl, ...(parsed.shipTbl || {}) },
-    };
+    return sanitizeSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_SETTINGS;
   }

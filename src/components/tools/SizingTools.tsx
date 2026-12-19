@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { SettingsState, ShoeRow } from '../../data/defaults';
-import { fmtDecimal, parseNum, toFaDigits } from '../../utils/persian';
+import { fmtDecimal, parseNum, roundPrecise, toFaDigits, validateNumInput } from '../../utils/persian';
 import {
   CopyButton,
   FieldLabel,
@@ -60,40 +60,59 @@ export const SizingTools: React.FC<CommonProps> = ({
   const [customT, setCustomT] = useState('');
 
   // Legacy shoe: length = EU * 2/3 - 1.5; EU = round((length + 1.5) * 3) / 2
+  const shoeCheck = validateNumInput(shoeIn, {
+    label: shoeDir === 'eu2cm' ? 'سایز کفش' : 'طول پا',
+    allowEmpty: true,
+    min: shoeDir === 'eu2cm' ? 15 : 10,
+    max: shoeDir === 'eu2cm' ? 55 : 40,
+  });
   const shN = parseNum(shoeIn);
+  const shoeErr = shoeIn.trim() !== '' && !shoeCheck.ok ? shoeCheck.message : '';
   const shoeRes =
-    Number.isFinite(shN) && shN > 0
+    !shoeErr && Number.isFinite(shN) && shN > 0
       ? shoeDir === 'eu2cm'
-        ? { eu: shN, cm: (shN * 2) / 3 - 1.5 }
+        ? { eu: shN, cm: roundPrecise((shN * 2) / 3 - 1.5, 2) }
         : { eu: Math.round((shN + 1.5) * 3) / 2, cm: shN }
       : null;
 
   // shoe2 closest match
+  const s2Check = validateNumInput(s2Val, { label: 'مقدار سایز یا طول پا', allowEmpty: true });
+  const s2WCheck = validateNumInput(s2Width, { label: 'عرض پا', allowEmpty: true });
   const s2Num = parseNum(s2Val);
   const s2W = parseNum(s2Width);
+  const s2Err =
+    (s2Val.trim() !== '' && !s2Check.ok && s2Check.message) ||
+    (s2Width.trim() !== '' && !s2WCheck.ok && s2WCheck.message) ||
+    '';
   const s2Rows = settings.shoeTbl[s2Gender] || [];
   let s2Match: ShoeRow | null = null;
-  if (Number.isFinite(s2Num) && s2Num > 0 && s2Rows.length > 0) {
+  if (!s2Err && Number.isFinite(s2Num) && s2Num > 0 && s2Rows.length > 0) {
     s2Match = s2Rows.reduce((best, cur) =>
       Math.abs(cur[s2By] - s2Num) < Math.abs(best[s2By] - s2Num) ? cur : best
     );
   }
   const s2WideLimit = s2Gender === 'women' ? 9.5 : s2Gender === 'men' ? 10.5 : 8.5;
-  const s2IsWide = Number.isFinite(s2W) && s2W > s2WideLimit;
+  const s2IsWide = !s2Err && Number.isFinite(s2W) && s2W > s2WideLimit;
   const s2NextRow =
     s2Match && s2IsWide
       ? s2Rows.find((r) => r.eu > s2Match!.eu) || null
       : null;
 
   // footguide
+  const fgLenCheck = validateNumInput(fgLen, { label: 'طول پا', allowEmpty: true, min: 10, max: 40 });
+  const fgWidthCheck = validateNumInput(fgWidth, { label: 'عرض پا', allowEmpty: true });
   const fgL = parseNum(fgLen);
   const fgW = parseNum(fgWidth);
+  const fgErr =
+    (fgLen.trim() !== '' && !fgLenCheck.ok && fgLenCheck.message) ||
+    (fgWidth.trim() !== '' && !fgWidthCheck.ok && fgWidthCheck.message) ||
+    '';
   const fgRows = settings.shoeTbl[fgGender] || [];
   let fgMatch: ShoeRow | null = null;
-  if (Number.isFinite(fgL) && fgL > 0 && fgRows.length > 0) {
+  if (!fgErr && Number.isFinite(fgL) && fgL > 0 && fgRows.length > 0) {
     fgMatch = fgRows.find((r) => r.cm >= fgL) || fgRows[fgRows.length - 1];
   }
-  const fgWide = Number.isFinite(fgW) && fgW > (fgGender === 'women' ? 9.5 : 10.5);
+  const fgWide = !fgErr && Number.isFinite(fgW) && fgW > (fgGender === 'women' ? 9.5 : 10.5);
   const fgCustomerMsg = `راهنمای دقیق اندازه‌گیری پا (امپراطور چرم):
 ۱) یک برگ کاغذ سفید روی زمین صاف (کنار دیوار) بگذارید و با جورابی که معمولاً می‌پوشید روی آن بایستید.
 ۲) انتهای پاشنه و نوک بلندترین انگشت را علامت بزنید و فاصله را با خط‌کش اندازه بگیرید.
@@ -102,18 +121,29 @@ export const SizingTools: React.FC<CommonProps> = ({
 ۵) حدود ۰٫۵ تا ۱ سانتی‌متر به اندازه اضافه کنید (اگر بین دو سایز بودید، سایز بزرگ‌تر را انتخاب کنید).`;
 
   // belt
+  const beltCheck = validateNumInput(beltVal, {
+    label: beltMode === 'waist' ? 'دور کمر' : 'سایز شلوار',
+    allowEmpty: true,
+    min: beltMode === 'waist' ? 45 : 20,
+    max: beltMode === 'waist' ? 180 : 65,
+  });
   const bN = parseNum(beltVal);
+  const beltErr = beltVal.trim() !== '' && !beltCheck.ok ? beltCheck.message : '';
   let beltRes: {
     waistCm: number;
     idealCenter: string;
     beltSize: number;
     pantSize: string;
+    outOfRange: boolean;
   } | null = null;
-  if (Number.isFinite(bN) && bN > 0) {
-    const waistCm = beltMode === 'waist' ? bN : bN * 2.54;
+  if (!beltErr && Number.isFinite(bN) && bN > 0) {
+    const waistCm = roundPrecise(beltMode === 'waist' ? bN : bN * 2.54, 1);
+    const minT = settings.beltTbl[0]?.waistMin ?? 70;
+    const maxT = settings.beltTbl[settings.beltTbl.length - 1]?.waistMax ?? 125;
+    const outOfRange = waistCm < minT || waistCm > maxT;
     const row =
       settings.beltTbl.find((r) => waistCm >= r.waistMin && waistCm <= r.waistMax) ||
-      (waistCm < (settings.beltTbl[0]?.waistMin ?? 70)
+      (waistCm < minT
         ? settings.beltTbl[0]
         : settings.beltTbl[settings.beltTbl.length - 1]);
     const calcCenterMin = Math.round(waistCm + 5);
@@ -123,13 +153,21 @@ export const SizingTools: React.FC<CommonProps> = ({
       idealCenter: `${toFaDigits(calcCenterMin)} تا ${toFaDigits(calcCenterMax)} سانتی‌متر`,
       beltSize: row ? row.beltSize : Math.round((waistCm + 6) / 5) * 5,
       pantSize: row ? row.pantSize : '—',
+      outOfRange,
     };
   }
 
   // glove
+  const gloveCheck = validateNumInput(gloveVal, {
+    label: 'اندازه دستکش',
+    allowEmpty: true,
+    min: 4,
+    max: 35,
+  });
   const gN = parseNum(gloveVal);
+  const gloveErr = gloveVal.trim() !== '' && !gloveCheck.ok ? gloveCheck.message : '';
   let gloveMatch = null;
-  if (Number.isFinite(gN) && gN > 0 && settings.gloveTbl.length > 0) {
+  if (!gloveErr && Number.isFinite(gN) && gN > 0 && settings.gloveTbl.length > 0) {
     gloveMatch =
       settings.gloveTbl.find((r) =>
         gloveMode === 'palm'
@@ -150,9 +188,17 @@ export const SizingTools: React.FC<CommonProps> = ({
   }
 
   // bag
+  const bagLCheck = validateNumInput(bagL, { label: 'طول کیف', allowEmpty: true });
+  const bagWCheck = validateNumInput(bagW, { label: 'عرض/ارتفاع کیف', allowEmpty: true });
+  const bagTCheck = validateNumInput(bagT, { label: 'ضخامت کیف', allowEmpty: true });
   const bL = parseNum(bagL);
   const bW = parseNum(bagW);
   const bT = parseNum(bagT);
+  const bagErr =
+    (bagL.trim() !== '' && !bagLCheck.ok && bagLCheck.message) ||
+    (bagW.trim() !== '' && !bagWCheck.ok && bagWCheck.message) ||
+    (bagT.trim() !== '' && !bagTCheck.ok && bagTCheck.message) ||
+    '';
   const selectedDev =
     bagDevId === 'custom'
       ? {
@@ -164,13 +210,16 @@ export const SizingTools: React.FC<CommonProps> = ({
       : settings.bagDev.find((d) => d.id === bagDevId) || settings.bagDev[0];
 
   const bagReady =
+    !bagErr &&
     Number.isFinite(bL) &&
     bL > 0 &&
     Number.isFinite(bW) &&
     bW > 0 &&
     selectedDev &&
     Number.isFinite(selectedDev.length) &&
-    Number.isFinite(selectedDev.width);
+    selectedDev.length > 0 &&
+    Number.isFinite(selectedDev.width) &&
+    selectedDev.width > 0;
 
   let bagStatus = '';
   let bagDetail = '';
@@ -230,10 +279,13 @@ export const SizingTools: React.FC<CommonProps> = ({
               value={shoeIn}
               onChange={(e) => setShoeIn(e.target.value)}
               placeholder={shoeDir === 'eu2cm' ? 'مثلاً ۴۲' : 'مثلاً ۲۶٫۵'}
+              error={Boolean(shoeErr)}
             />
           </div>
           <OutputBox>
-            {!shoeRes ? (
+            {shoeErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{shoeErr}</p>
+            ) : !shoeRes ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="flex justify-between items-center">
@@ -318,7 +370,9 @@ export const SizingTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!s2Match ? (
+            {s2Err ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{s2Err}</p>
+            ) : !s2Match ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 مقدار سایز یا طول پا را وارد کنید.
               </p>
@@ -422,7 +476,9 @@ export const SizingTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!fgMatch ? (
+            {fgErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{fgErr}</p>
+            ) : !fgMatch ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 طول پای مشتری را وارد کنید تا سایز پیشنهادی نمایش داده شود.
               </p>
@@ -478,7 +534,9 @@ export const SizingTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!beltRes ? (
+            {beltErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{beltErr}</p>
+            ) : !beltRes ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-2 text-sm">
@@ -501,6 +559,11 @@ export const SizingTools: React.FC<CommonProps> = ({
                   <span className="text-[#7D6652] dark:text-[#B9A48E]">معادل سایز شلوار:</span>
                   <span>{beltRes.pantSize}</span>
                 </div>
+                {beltRes.outOfRange && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 pt-1">
+                    این اندازه خارج از بازه جدول پیش‌فرض است؛ نزدیک‌ترین ردیف جدول نمایش داده شد.
+                  </p>
+                )}
               </div>
             )}
           </OutputBox>
@@ -549,7 +612,9 @@ export const SizingTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!gloveMatch ? (
+            {gloveErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{gloveErr}</p>
+            ) : !gloveMatch ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
@@ -630,7 +695,9 @@ export const SizingTools: React.FC<CommonProps> = ({
           )}
 
           <OutputBox>
-            {!bagReady ? (
+            {bagErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{bagErr}</p>
+            ) : !bagReady ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 طول و عرض داخلی کیف را وارد کنید.
               </p>

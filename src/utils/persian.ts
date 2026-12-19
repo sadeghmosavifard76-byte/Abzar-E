@@ -37,8 +37,98 @@ export function fmt(n: number, maxDecimals = 0): string {
 
 export function fmtDecimal(n: number, decimals = 1): string {
   if (!Number.isFinite(n)) return '—';
-  const rounded = Number(n.toFixed(decimals));
+  const rounded = roundPrecise(n, decimals);
   return fmt(rounded, decimals);
+}
+
+export function roundPrecise(n: number, decimals = 2): number {
+  if (!Number.isFinite(n)) return NaN;
+  const factor = 10 ** Math.max(0, decimals);
+  return Math.round((n + Math.sign(n) * Number.EPSILON) * factor) / factor;
+}
+
+export function formatLiveAmount(raw: string): string {
+  if (!raw) return '';
+  const hasFa = /[۰-۹]/.test(raw);
+  const en = raw
+    .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)))
+    .replace(/٫/g, '.')
+    .replace(/[^0-9.]/g, '');
+
+  if (!en) return '';
+
+  const dotIdx = en.indexOf('.');
+  let intPart = dotIdx >= 0 ? en.slice(0, dotIdx) : en;
+  const decPart = dotIdx >= 0 ? en.slice(dotIdx + 1).replace(/\./g, '') : null;
+
+  // Strip excessive leading zeros unless value is literally "0"
+  intPart = intPart.replace(/^0+(?=\d)/, '');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+  const combined = decPart !== null ? `${formattedInt}٫${decPart}` : formattedInt;
+  return hasFa ? toFaDigits(combined) : combined;
+}
+
+export function normalizeSearchText(input: string): string {
+  return toEnDigits(input)
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/\u200c/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export type NumValidationResult =
+  | { ok: true; value: number }
+  | { ok: false; reason: 'empty' | 'invalid' | 'negative' | 'zero' | 'range'; message: string };
+
+export function validateNumInput(
+  raw: string | number | null | undefined,
+  opts: {
+    label?: string;
+    allowEmpty?: boolean;
+    allowZero?: boolean;
+    allowNegative?: boolean;
+    min?: number;
+    max?: number;
+  } = {}
+): NumValidationResult {
+  const str = String(raw ?? '').trim();
+  const lbl = opts.label ? `«${opts.label}» ` : '';
+  if (!str) {
+    if (opts.allowEmpty) return { ok: true, value: 0 };
+    return { ok: false, reason: 'empty', message: `مقدار ${lbl}را وارد کنید.` };
+  }
+  const n = parseNum(str);
+  if (!Number.isFinite(n)) {
+    return { ok: false, reason: 'invalid', message: `مقدار ${lbl}معتبر نیست؛ فقط عدد وارد کنید.` };
+  }
+  if (!opts.allowNegative && n < 0) {
+    return { ok: false, reason: 'negative', message: `مقدار ${lbl}نمی‌تواند منفی باشد.` };
+  }
+  if (!opts.allowZero && n === 0) {
+    return { ok: false, reason: 'zero', message: `مقدار ${lbl}باید بزرگ‌تر از صفر باشد.` };
+  }
+  if (opts.min !== undefined && n < opts.min) {
+    return {
+      ok: false,
+      reason: 'range',
+      message: `مقدار ${lbl}نباید کمتر از ${fmtDecimal(opts.min, 2)} باشد.`,
+    };
+  }
+  if (opts.max !== undefined && n > opts.max) {
+    return {
+      ok: false,
+      reason: 'range',
+      message: `مقدار ${lbl}نباید بیشتر از ${fmtDecimal(opts.max, 2)} باشد.`,
+    };
+  }
+  return { ok: true, value: n };
+}
+
+export function isValidIranPostalCode(raw: string): boolean {
+  const digits = toEnDigits(raw).replace(/\D/g, '');
+  return /^\d{10}$/.test(digits);
 }
 
 const ONES = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه'];

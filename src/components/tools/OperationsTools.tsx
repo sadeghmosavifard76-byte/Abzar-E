@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Printer, Plus, CheckCircle2, Trash2, BellRing } from 'lucide-react';
+import { ArrowLeft, Printer, Plus, CheckCircle2, Trash2, BellRing, Sparkles, AlertTriangle } from 'lucide-react';
 import { SettingsState } from '../../data/defaults';
 import {
   addMonthsJalali,
@@ -9,11 +9,15 @@ import {
   fmtDecimal,
   formatJalaliEn,
   formatJalaliFa,
+  isValidIranPostalCode,
   jalaliNice,
   parseJalali,
   parseNum,
+  roundPrecise,
   todayJalali,
+  toEnDigits,
   toFaDigits,
+  validateNumInput,
 } from '../../utils/persian';
 import {
   CopyButton,
@@ -25,6 +29,112 @@ import {
   ToolCard,
 } from '../ToolCard';
 import { EditableTableKey } from '../EditableTableModal';
+import { PdfReaderTab } from '../PdfReaderTab';
+
+function normalizeDigitsKeepSpaces(raw: string): string {
+  const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const AR = '٠١٢٣٤٥٦٧٨٩';
+  return raw
+    .replace(/[۰-۹]/g, (d) => String(FA.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String(AR.indexOf(d)));
+}
+
+function extractAddressFields(rawInput: string) {
+  const text = normalizeDigitsKeepSpaces(rawInput).trim();
+  if (!text) return null;
+
+  let working = text;
+  let phone = '';
+  let zip = '';
+  let track = '';
+  let name = '';
+
+  // 1) Tracking code (20-24 digit postal barcode or explicit tracking label)
+  const trackLabeled = working.match(/(?:کد\s*رهگیری|رهگیری|مرسوله)\s*[:\-–]?\s*([A-Za-z0-9\-]{8,28})/);
+  if (trackLabeled) {
+    track = trackLabeled[1].trim();
+    working = working.replace(trackLabeled[0], ' ');
+  } else {
+    const longDigits = working.match(/(?<!\d)\d{20,24}(?!\d)/);
+    if (longDigits) {
+      track = longDigits[0];
+      working = working.replace(longDigits[0], ' ');
+    }
+  }
+
+  // 2) Mobile phone (09xx xxx xxxx or +989...)
+  const phoneMatch = working.match(/(?:\+?98[\s\-]?|0)9\d{2}[\s\-]?\d{3}[\s\-]?\d{4}/);
+  if (phoneMatch) {
+    const digitsOnly = phoneMatch[0].replace(/\D/g, '');
+    phone = digitsOnly.startsWith('98') ? `0${digitsOnly.slice(2)}` : digitsOnly;
+    working = working.replace(phoneMatch[0], ' ');
+  }
+
+  // 3) 10-digit Iran postal code
+  const zipLabeled = working.match(/(?:کد\s*پستی|کدپستی|پستی)\s*[:\-–]?\s*(\d[\d\s\-]{8,12}\d)/);
+  if (zipLabeled) {
+    const zDigits = zipLabeled[1].replace(/\D/g, '');
+    if (/^\d{10}$/.test(zDigits)) {
+      zip = zDigits;
+      working = working.replace(zipLabeled[0], ' ');
+    }
+  }
+  if (!zip) {
+    const zipMatch = working.match(/(?<!\d)\d{5}[\s\-]?\d{5}(?!\d)/);
+    if (zipMatch) {
+      zip = zipMatch[0].replace(/\D/g, '');
+      working = working.replace(zipMatch[0], ' ');
+    }
+  }
+
+  // 4) Recipient name from label or clean first line
+  const lines = working
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const addrKeywords = /(استان|شهر|خیابان|خ\.|کوچه|پلاک|واحد|طبقه|بلوار|میدان|مجتمع|آدرس|نشانی|تهران|مشهد|اصفهان|شیراز|تبریز|کرج)/;
+  const remainingLines: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const nameLabeled = line.match(
+      /^(?:نام(?:\s*و\s*نام\s*خانوادگی)?|تحویل[\s\u200c]*گیرنده|گیرنده|مشتری)\s*[:\-–]\s*(.+)$/
+    );
+    if (nameLabeled && !name) {
+      name = nameLabeled[1].trim();
+      continue;
+    }
+    const addrLabeled = line.match(/^(?:آدرس(?:\s*دقیق)?|نشانی)\s*[:\-–]\s*(.*)$/);
+    if (addrLabeled) {
+      if (addrLabeled[1].trim()) remainingLines.push(addrLabeled[1].trim());
+      continue;
+    }
+    if (/^(?:تلفن|موبایل|شماره(?:\s*تماس)?|کد\s*پستی|کدپستی)\s*[:\-–]?\s*$/.test(line)) {
+      continue;
+    }
+    if (
+      !name &&
+      i === 0 &&
+      line.length >= 3 &&
+      line.length <= 36 &&
+      !/\d/.test(line) &&
+      !addrKeywords.test(line)
+    ) {
+      name = line.replace(/^(?:آقای|خانم)?\s*/, (m) => m).trim();
+      continue;
+    }
+    remainingLines.push(line.replace(/^(?:تلفن|موبایل|شماره تماس)\s*[:\-–]\s*/g, '').trim());
+  }
+
+  const address = remainingLines
+    .filter(Boolean)
+    .join('، ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return { name, phone, zip, track, address };
+}
 
 interface CommonProps {
   settings: SettingsState;
@@ -37,6 +147,7 @@ interface CommonProps {
   onBack?: () => void;
   onSendWeightToShip?: (kgStr: string) => void;
   transferShipWeight?: { value: string; nonce: number } | null;
+  transferTracking?: { value: string; nonce: number } | null;
 }
 
 export const OperationsTools: React.FC<CommonProps> = ({
@@ -50,6 +161,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
   onBack,
   onSendWeightToShip,
   transferShipWeight,
+  transferTracking,
 }) => {
   const [shipWeight, setShipWeight] = useState('');
   const [shipL, setShipL] = useState('');
@@ -79,6 +191,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
   const [careName, setCareName] = useState('');
   const [careDate, setCareDate] = useState(todayJalali());
   const [careProd, setCareProd] = useState<'کفش' | 'کیف' | 'کت و پالتو' | 'کمربند و دستکش'>('کفش');
+  const [confirmClearCare, setConfirmClearCare] = useState(false);
 
   const [rcSender, setRcSender] = useState('فروشگاه امپراطور چرم');
   const [rcSenderPhone, setRcSenderPhone] = useState('');
@@ -90,20 +203,42 @@ export const OperationsTools: React.FC<CommonProps> = ({
   const [rcTrack, setRcTrack] = useState('');
   const [rcPay, setRcPay] = useState('پرداخت شده');
   const [rcPrintMode, setRcPrintMode] = useState<'a4' | '10x15'>('a4');
+  const [rawPasteOpen, setRawPasteOpen] = useState(false);
+  const [rawPasteText, setRawPasteText] = useState('');
+  const [parseFeedback, setParseFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [pdfSubTab, setPdfSubTab] = useState<'reader' | 'receipt'>('reader');
+  const [pdfClearNonce, setPdfClearNonce] = useState(0);
+
+  useEffect(() => {
+    if (transferTracking && transferTracking.value) {
+      setRcTrack(transferTracking.value);
+    }
+  }, [transferTracking]);
 
   // Ship computation
+  const shipWCheck = validateNumInput(shipWeight, { label: 'وزن بسته', allowEmpty: true });
+  const shipLCheck = validateNumInput(shipL, { label: 'طول بسته', allowEmpty: true });
+  const shipWDimCheck = validateNumInput(shipW, { label: 'عرض بسته', allowEmpty: true });
+  const shipHCheck = validateNumInput(shipH, { label: 'ارتفاع بسته', allowEmpty: true });
+  const shipErr =
+    (shipWeight.trim() !== '' && !shipWCheck.ok && shipWCheck.message) ||
+    (shipL.trim() !== '' && !shipLCheck.ok && shipLCheck.message) ||
+    (shipW.trim() !== '' && !shipWDimCheck.ok && shipWDimCheck.message) ||
+    (shipH.trim() !== '' && !shipHCheck.ok && shipHCheck.message) ||
+    '';
+
   const wActual = parseNum(shipWeight);
   const sL = parseNum(shipL);
   const sW = parseNum(shipW);
   const sH = parseNum(shipH);
   const volWeight =
-    Number.isFinite(sL) && Number.isFinite(sW) && Number.isFinite(sH) && sL > 0 && sW > 0 && sH > 0
-      ? (sL * sW * sH) / 5000
+    !shipErr && Number.isFinite(sL) && Number.isFinite(sW) && Number.isFinite(sH) && sL > 0 && sW > 0 && sH > 0
+      ? roundPrecise((sL * sW * sH) / 5000, 2)
       : 0;
   const effWeight =
-    Number.isFinite(wActual) && wActual > 0
+    !shipErr && Number.isFinite(wActual) && wActual > 0
       ? Math.max(wActual, volWeight)
-      : volWeight > 0
+      : !shipErr && volWeight > 0
       ? volWeight
       : NaN;
 
@@ -124,7 +259,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
     }
   });
   const cartonGrams = totalItemsCount > 0 ? (totalGrams > 2000 ? 450 : 250) : 0;
-  const grandKg = (totalGrams + cartonGrams) / 1000;
+  const grandKg = roundPrecise((totalGrams + cartonGrams) / 1000, 2);
   const boxSuggestion =
     totalItemsCount === 0
       ? ''
@@ -138,19 +273,41 @@ export const OperationsTools: React.FC<CommonProps> = ({
 
   // Leather computation
   const lItem = settings.leatherCons.find((x) => x.id === lProdId) || settings.leatherCons[0];
+  const lQtyCheck = validateNumInput(lQty, { label: 'تعداد سفارش', allowEmpty: true });
+  const lPriceCheck = validateNumInput(lPrice, { label: 'قیمت چرم', allowEmpty: true, allowZero: true });
+  const lWasteCheck = validateNumInput(lWaste, {
+    label: 'ضریب پرت برش',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: 100,
+  });
+  const lErr =
+    (lQty.trim() !== '' && !lQtyCheck.ok && lQtyCheck.message) ||
+    (lPrice.trim() !== '' && !lPriceCheck.ok && lPriceCheck.message) ||
+    (lWaste.trim() !== '' && !lWasteCheck.ok && lWasteCheck.message) ||
+    '';
   const lQ = parseNum(lQty);
   const lP = parseNum(lPrice);
   const lW = parseNum(lWaste);
-  const lReady = lItem && Number.isFinite(lQ) && lQ > 0;
-  const netArea = lReady ? lItem[lUnit] * lQ : NaN;
+  const lReady = !lErr && lItem && Number.isFinite(lQ) && lQ > 0;
+  const netArea = lReady ? roundPrecise(lItem[lUnit] * lQ, 2) : NaN;
   const wasteFactor = Number.isFinite(lW) ? 1 + Math.max(0, lW) / 100 : 1.2;
-  const grossArea = lReady ? netArea * wasteFactor : NaN;
-  const totalMatCost = lReady && Number.isFinite(lP) && lP > 0 ? grossArea * lP : NaN;
+  const grossArea = lReady ? roundPrecise(netArea * wasteFactor, 2) : NaN;
+  const totalMatCost = lReady && Number.isFinite(lP) && lP > 0 ? roundPrecise(grossArea * lP, 2) : NaN;
 
   // ETA computation
   const etaStart = parseJalali(etaDate);
+  const etaPrepCheck = validateNumInput(etaPrep, {
+    label: 'زمان آماده‌سازی',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: 120,
+  });
   const prepDays = parseNum(etaPrep);
-  const etaReady = etaStart !== null && Number.isFinite(prepDays) && prepDays >= 0;
+  const etaErr = etaPrep.trim() !== '' && !etaPrepCheck.ok ? etaPrepCheck.message : '';
+  const etaReady = !etaErr && etaStart !== null && Number.isFinite(prepDays) && prepDays >= 0;
   let etaMinStr = '';
   let etaMaxStr = '';
   if (etaReady && etaStart) {
@@ -198,7 +355,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
     if (!careDueMin) return;
     const nextItem = {
       id: String(Date.now()),
-      customer: careName.trim() || 'مشتری بدون نام',
+      customer: careName.trim() || `یادداشت ${careProd}`,
       product: careProd,
       buyDate: formatJalaliEn(careStart!),
       dueDate: formatJalaliEn(careDueMin),
@@ -206,6 +363,66 @@ export const OperationsTools: React.FC<CommonProps> = ({
     };
     onUpdate({ careList: [nextItem, ...settings.careList] });
   };
+
+  const applyAddressText = (sourceText: string) => {
+    if (!sourceText.trim()) {
+      setParseFeedback({ ok: false, msg: 'ابتدا متن پیام آدرس را وارد کنید.' });
+      return;
+    }
+    const parsed = extractAddressFields(sourceText);
+    if (!parsed) {
+      setParseFeedback({ ok: false, msg: 'متنی برای استخراج وجود ندارد.' });
+      return;
+    }
+    const foundParts: string[] = [];
+    if (parsed.name) {
+      setRcRecName(parsed.name);
+      foundParts.push('نام');
+    }
+    if (parsed.phone) {
+      setRcRecPhone(parsed.phone);
+      foundParts.push('موبایل');
+    }
+    if (parsed.zip) {
+      setRcRecZip(parsed.zip);
+      foundParts.push('کد پستی');
+    }
+    if (parsed.track) {
+      setRcTrack(parsed.track);
+      foundParts.push('کد رهگیری');
+    }
+    if (parsed.address) {
+      setRcRecAddr(parsed.address);
+      foundParts.push('آدرس');
+    }
+    if (foundParts.length === 0) {
+      setParseFeedback({
+        ok: false,
+        msg: 'مشخصات استانداردی شناسایی نشد؛ لطفاً فیلدها را دستی وارد یا اصلاح کنید.',
+      });
+      return;
+    }
+    setParseFeedback({
+      ok: true,
+      msg: `فیلدهای استخراج‌شده: ${foundParts.join('، ')}`,
+    });
+  };
+
+  const handleExtractAddress = () => {
+    applyAddressText(rawPasteText);
+  };
+
+  const handleSendPdfTextToReceipt = (text: string) => {
+    setRawPasteText(text);
+    setRawPasteOpen(true);
+    setPdfSubTab('receipt');
+    applyAddressText(text);
+  };
+
+  const zipNonEmpty = rcRecZip.trim().length > 0;
+  const zipInvalid = zipNonEmpty && !isValidIranPostalCode(rcRecZip);
+  const recPhoneDigits = toEnDigits(rcRecPhone).replace(/\D/g, '');
+  const recPhoneWarn = recPhoneDigits.length > 0 && !/^09\d{9}$/.test(recPhoneDigits);
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -266,7 +483,9 @@ export const OperationsTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {tiers.length === 0 ? (
+            {shipErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{shipErr}</p>
+            ) : tiers.length === 0 ? (
               <div className="space-y-2.5">
                 <p className="text-[#5B3510] dark:text-[#F0C87D] font-semibold">
                   تعرفه‌ای برای این سرویس ثبت نشده است. تعرفه واقعی خود را وارد کنید.
@@ -463,7 +682,9 @@ export const OperationsTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!lReady ? (
+            {lErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{lErr}</p>
+            ) : !lReady ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 تعداد و اطلاعات چرم را وارد کنید.
               </p>
@@ -553,7 +774,9 @@ export const OperationsTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!etaReady ? (
+            {etaErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{etaErr}</p>
+            ) : !etaReady ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 تاریخ شمسی معتبر (مثلاً ۱۴۰۵/۰۹/۲۵) و روز آماده‌سازی را وارد کنید.
               </p>
@@ -585,7 +808,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
       {visibleIds.has('care') && canSee('care') && (
         <ToolCard
           id="care"
-          title="یادآور مراقبت از چرم"
+          title="محاسبه زمان مراقبت و پیام نگهداری چرم"
           icon="🧽"
           skin="cream"
           isFav={isFav('care')}
@@ -594,19 +817,20 @@ export const OperationsTools: React.FC<CommonProps> = ({
           onClear={() => {
             setCareName('');
             setCareDate(todayJalali());
+            setConfirmClearCare(false);
           }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <FieldLabel>نام مشتری</FieldLabel>
+              <FieldLabel>برچسب یا نام دلخواه (اختیاری)</FieldLabel>
               <InputBox
                 value={careName}
                 onChange={(e) => setCareName(e.target.value)}
-                placeholder="مثلاً آقای کریمی"
+                placeholder="مثلاً کت مشکی یا دوست عزیز"
               />
             </div>
             <div>
-              <FieldLabel>تاریخ خرید (شمسی)</FieldLabel>
+              <FieldLabel>تاریخ شروع/خرید (شمسی)</FieldLabel>
               <InputBox
                 value={careDate}
                 onChange={(e) => setCareDate(e.target.value)}
@@ -632,13 +856,13 @@ export const OperationsTools: React.FC<CommonProps> = ({
           <OutputBox>
             {!careDueMin || !careDueMax ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
-                تاریخ خرید شمسی معتبر وارد کنید.
+                تاریخ شمسی معتبر (مثلاً ۱۴۰۵/۰۹/۲۵) وارد کنید.
               </p>
             ) : (
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
-                    تاریخ پیشنهادی واکس/نرم‌کننده:
+                    بازه پیشنهادی واکس/نرم‌کننده:
                   </span>
                   <span className="font-extrabold text-[#5C2D12] dark:text-[#F9D896]">
                     {formatJalaliFa(careDueMin)} تا {formatJalaliFa(careDueMax)}
@@ -652,7 +876,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
           </OutputBox>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <CopyButton text={careCustomerText} label="کپی پیام مراقبت" fullWidth />
+            <CopyButton text={careCustomerText} label="کپی متن راهنمای مراقبت" fullWidth />
             <button
               type="button"
               onClick={handleSaveCare}
@@ -660,20 +884,49 @@ export const OperationsTools: React.FC<CommonProps> = ({
               className="w-full min-h-[44px] px-3.5 text-xs sm:text-sm font-bold leather-surface text-[#F9D896] rounded-xl inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
               <Plus className="w-4 h-4" />
-              <span>ذخیره در لیست یادآور</span>
+              <span>افزودن به یادداشت زمان مراقبت</span>
             </button>
           </div>
 
           {settings.careList.length > 0 && (
             <div className="pt-3 border-t border-[#E6D8C5] dark:border-[#3E2A1D] space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-[#5C2D12] dark:text-[#F9D896]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#5C2D12] dark:text-[#F9D896]">
                 <span className="flex items-center gap-1.5">
                   <BellRing className="w-3.5 h-3.5" />
                   <span>
-                    امروز باید پیام بدی ({toFaDigits(dueTodayOrOverdue.length)} مورد سررسید /{' '}
+                    یادآورهای زمان نگهداری ({toFaDigits(dueTodayOrOverdue.length)} سررسید /{' '}
                     {toFaDigits(settings.careList.length)} کل)
                   </span>
                 </span>
+                {!confirmClearCare ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearCare(true)}
+                    className="text-[11px] font-semibold text-red-600 hover:underline"
+                  >
+                    پاک کردن فهرست
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdate({ careList: [] });
+                        setConfirmClearCare(false);
+                      }}
+                      className="px-2 py-0.5 rounded-lg bg-red-600 text-white text-[11px]"
+                    >
+                      تأیید حذف همه
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearCare(false)}
+                      className="px-2 py-0.5 rounded-lg bg-[#EDE1D0] text-[#5B3A23] text-[11px]"
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="space-y-1.5 max-h-56 overflow-y-auto">
                 {settings.careList.map((item) => {
@@ -784,7 +1037,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
       {visibleIds.has('pdf') && canSee('pdf') && (
         <ToolCard
           id="pdf"
-          title="ویرایشگر PDF فارسی و رسید پستی"
+          title="خواندن PDF فارسی و رسید پستی"
           icon="📄"
           skin="cream"
           wide
@@ -798,8 +1051,79 @@ export const OperationsTools: React.FC<CommonProps> = ({
             setRcRecZip('');
             setRcItems('');
             setRcTrack('');
+            setRawPasteText('');
+            setParseFeedback(null);
+            setPdfClearNonce((n) => n + 1);
           }}
         >
+          <SegmentedToggle
+            value={pdfSubTab}
+            onChange={(v) => setPdfSubTab(v as 'reader' | 'receipt')}
+            options={[
+              { value: 'reader', label: 'خواندن فایل PDF' },
+              { value: 'receipt', label: 'رسید پستی و چاپ' },
+            ]}
+          />
+
+          <div className={pdfSubTab === 'reader' ? 'block' : 'hidden'}>
+            <PdfReaderTab
+              onSendTextToReceipt={handleSendPdfTextToReceipt}
+              clearNonce={pdfClearNonce}
+            />
+          </div>
+
+          <div className={pdfSubTab === 'receipt' ? 'space-y-3.5' : 'hidden'}>
+          {/* Smart Raw Persian Address Extractor */}
+          <div className="rounded-2xl border border-[#DFCEB8] dark:border-[#493223] bg-[#F5ECDF] dark:bg-[#170F0A] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setRawPasteOpen((v) => !v)}
+                className="text-xs font-bold text-[#5C2D12] dark:text-[#F9D896] inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-4 h-4 text-[#C57D1E]" />
+                <span>استخراج خودکار مشخصات از متن پیام آدرس</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRawPasteOpen((v) => !v)}
+                className="text-[11px] font-semibold text-[#8C521B] dark:text-[#E8BC70] underline"
+              >
+                {rawPasteOpen ? 'بستن' : 'باز کردن'}
+              </button>
+            </div>
+            {rawPasteOpen && (
+              <div className="space-y-2">
+                <textarea
+                  rows={3}
+                  value={rawPasteText}
+                  onChange={(e) => setRawPasteText(e.target.value)}
+                  placeholder={'مثال:\nعلی رضایی\n۰۹۱۲۳۴۵۶۷۸۹\nتهران، خیابان ولیعصر، پلاک ۱۲، واحد ۴\nکد پستی: ۱۴۱۵۵۶۳۱۱۱'}
+                  className="w-full px-3 py-2 text-base rounded-xl border border-[#DFCEB8] dark:border-[#493223] bg-[#FFFDF9] dark:bg-[#140C08] focus:outline-none focus:ring-2 focus:ring-[#C5832B]/30"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExtractAddress}
+                    className="min-h-[40px] px-4 rounded-xl gold-cta text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>استخراج خودکار به فرم</span>
+                  </button>
+                  {parseFeedback && (
+                    <span
+                      className={`text-xs font-semibold ${
+                        parseFeedback.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600'
+                      }`}
+                    >
+                      {parseFeedback.msg}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
@@ -820,7 +1144,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
                   <InputBox
                     value={rcRecName}
                     onChange={(e) => setRcRecName(e.target.value)}
-                    placeholder="نام مشتری"
+                    placeholder="نام تحویل‌گیرنده"
                   />
                 </div>
                 <div>
@@ -829,7 +1153,13 @@ export const OperationsTools: React.FC<CommonProps> = ({
                     value={rcRecPhone}
                     onChange={(e) => setRcRecPhone(e.target.value)}
                     placeholder="۰۹..."
+                    error={recPhoneWarn}
                   />
+                  {recPhoneWarn && (
+                    <span className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 block">
+                      شماره موبایل معتبر معمولاً ۱۱ رقم با شروع ۰۹ است.
+                    </span>
+                  )}
                 </div>
                 <div>
                   <FieldLabel>کد پستی</FieldLabel>
@@ -837,14 +1167,21 @@ export const OperationsTools: React.FC<CommonProps> = ({
                     value={rcRecZip}
                     onChange={(e) => setRcRecZip(e.target.value)}
                     placeholder="۱۰ رقمی"
+                    error={zipInvalid}
                   />
+                  {zipInvalid && (
+                    <span className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      <span>کد پستی باید دقیقاً ۱۰ رقم باشد.</span>
+                    </span>
+                  )}
                 </div>
                 <div>
                   <FieldLabel>کد رهگیری پستی</FieldLabel>
                   <InputBox
                     value={rcTrack}
                     onChange={(e) => setRcTrack(e.target.value)}
-                    placeholder="اختیاری"
+                    placeholder="اختیاری یا از بارکدخوان"
                   />
                 </div>
               </div>
@@ -887,6 +1224,11 @@ export const OperationsTools: React.FC<CommonProps> = ({
                   type="button"
                   onClick={() => {
                     document.body.classList.toggle('print-label-10x15', rcPrintMode === '10x15');
+                    const cleanup = () => {
+                      document.body.classList.remove('print-label-10x15');
+                      window.removeEventListener('afterprint', cleanup);
+                    };
+                    window.addEventListener('afterprint', cleanup);
                     window.print();
                   }}
                   className="w-full min-h-[44px] px-4 text-xs sm:text-sm font-bold leather-surface text-[#F9D896] rounded-xl inline-flex items-center justify-center gap-2"
@@ -953,6 +1295,7 @@ export const OperationsTools: React.FC<CommonProps> = ({
                 <span className="tabular-nums">رهگیری: {toFaDigits(rcTrack || '—')}</span>
               </div>
             </div>
+          </div>
           </div>
         </ToolCard>
       )}

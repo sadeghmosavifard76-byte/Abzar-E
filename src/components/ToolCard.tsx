@@ -7,8 +7,10 @@ import {
   AlertTriangle,
   ChevronRight,
   Trash2,
+  HelpCircle,
 } from 'lucide-react';
 import { copyText } from '../utils/persian';
+import { TOOLS_META } from '../data/defaults';
 import { ToolHeroBanner, ToolSvgIcon } from './ToolVisuals';
 
 export type ToolSkin = 'leather' | 'cream';
@@ -51,6 +53,8 @@ export const ToolCard: React.FC<ToolCardProps> = ({
   children,
 }) => {
   const isLeather = skin === 'leather';
+  const [showHelp, setShowHelp] = useState(false);
+  const meta = TOOLS_META.find((t) => t.id === id);
 
   return (
     <ToolSkinContext.Provider value={skin}>
@@ -116,6 +120,24 @@ export const ToolCard: React.FC<ToolCardProps> = ({
                 <span className="hidden sm:inline">{editLabel}</span>
               </button>
             )}
+            {meta?.desc && (
+              <button
+                type="button"
+                onClick={() => setShowHelp((v) => !v)}
+                aria-label="راهنمای ابزار"
+                title="راهنما و مثال"
+                className={`min-h-[38px] min-w-[38px] px-2 text-xs font-medium rounded-xl flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                  showHelp
+                    ? 'bg-[#E8B763]/20 text-[#9C5C1D] dark:text-[#F0C87D] border border-[#E8B763]/50'
+                    : isLeather
+                    ? 'text-[#C6B19A] hover:text-[#F8EBD7] hover:bg-[#2F1E14]'
+                    : 'text-[#846C55] hover:text-[#4E2F1B] hover:bg-[#EFE4D4] dark:hover:bg-[#2C1C12]'
+                }`}
+              >
+                <HelpCircle className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">راهنما</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onToggleFav(id)}
@@ -136,20 +158,41 @@ export const ToolCard: React.FC<ToolCardProps> = ({
 
         {showHero && <ToolHeroBanner toolId={id} dark={isLeather} />}
 
+        {showHelp && meta?.desc && (
+          <div
+            className={`text-xs leading-relaxed px-3 py-2 rounded-xl border ${
+              isLeather
+                ? 'bg-[#170E09]/70 border-[#4A3222]/80 text-[#DFCBB4]'
+                : 'bg-[#F3E9DB]/80 dark:bg-[#170E09]/70 border-[#E2D2BC] dark:border-[#3E2A1D] text-[#5B3A23] dark:text-[#D5C0A7]'
+            }`}
+          >
+            <span>{meta.desc}</span>
+            {meta.example && (
+              <span
+                className={`block mt-0.5 text-[11px] ${
+                  isLeather ? 'text-[#E8BC70]' : 'text-[#8C521B] dark:text-[#E8BC70]'
+                }`}
+              >
+                مثال: {meta.example}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-col gap-3">{children}</div>
 
-        {/* Bottom Secondary Clear Button matching mockup Screen 2 */}
-        <div className="pt-1">
+        {/* Bottom compact Clear action */}
+        <div className="pt-0.5 flex justify-end">
           <button
             type="button"
             onClick={onClear}
-            className={`w-full min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+            className={`min-h-[38px] px-3.5 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
               isLeather
-                ? 'bg-[#170E09]/90 border border-[#5B3E28] text-[#E5D3BC] hover:bg-[#25170F]'
+                ? 'bg-[#170E09]/85 border border-[#5B3E28] text-[#DFCBB4] hover:bg-[#25170F]'
                 : 'bg-[#F3E9DB] dark:bg-[#281A11] border border-[#DECBAE] dark:border-[#493223] text-[#5B3A23] dark:text-[#DFCBB4] hover:bg-[#EADBC7] dark:hover:bg-[#332116]'
             }`}
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-3.5 h-3.5" />
             <span>پاک کردن</span>
           </button>
         </div>

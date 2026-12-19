@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { JacketRow, PantsRow, SettingsState } from '../../data/defaults';
-import { fmtDecimal, parseNum, toFaDigits } from '../../utils/persian';
+import { fmtDecimal, parseNum, toFaDigits, validateNumInput } from '../../utils/persian';
 import {
   CopyButton,
   FieldLabel,
@@ -60,6 +60,15 @@ export const GarmentTools: React.FC<CommonProps> = ({
   const [fcName, setFcName] = useState('');
 
   // Jacket logic
+  const chestCheck = validateNumInput(jChest, { label: 'دور سینه', allowEmpty: true, min: 55, max: 170 });
+  const waistCheck = validateNumInput(jWaist, { label: 'دور کمر', allowEmpty: true, min: 45, max: 165 });
+  const heightCheck = validateNumInput(jHeight, { label: 'قد', allowEmpty: true, min: 100, max: 230 });
+  const jErr =
+    (jChest.trim() !== '' && !chestCheck.ok && chestCheck.message) ||
+    (jWaist.trim() !== '' && !waistCheck.ok && waistCheck.message) ||
+    (jHeight.trim() !== '' && !heightCheck.ok && heightCheck.message) ||
+    '';
+
   const chestN = parseNum(jChest);
   const waistN = parseNum(jWaist);
   const heightN = parseNum(jHeight);
@@ -70,7 +79,7 @@ export const GarmentTools: React.FC<CommonProps> = ({
     reasons: string[];
   } | null = null;
 
-  if (Number.isFinite(chestN) && chestN > 0 && jRows.length > 0) {
+  if (!jErr && Number.isFinite(chestN) && chestN > 0 && jRows.length > 0) {
     const reasons: string[] = [];
     let idx = jRows.findIndex((r) => chestN >= r.chestMin && chestN <= r.chestMax);
     let onGapBoundary = false;
@@ -126,21 +135,37 @@ export const GarmentTools: React.FC<CommonProps> = ({
 
   // Garment comparison
   const compParts = [
-    { label: 'پهنای سینه (تخت زیر بغل)', c: parseNum(cChest), s: parseNum(sChest), tol: 1.5 },
-    { label: 'قد کت (از سرشانه)', c: parseNum(cLen), s: parseNum(sLen), tol: 2 },
-    { label: 'قد آستین', c: parseNum(cSleeve), s: parseNum(sSleeve), tol: 1.5 },
-    { label: 'پهنای شانه', c: parseNum(cShoulder), s: parseNum(sShoulder), tol: 1 },
+    { label: 'پهنای سینه (تخت زیر بغل)', c: parseNum(cChest), s: parseNum(sChest), cRaw: cChest, sRaw: sChest, tol: 1.5 },
+    { label: 'قد کت (از سرشانه)', c: parseNum(cLen), s: parseNum(sLen), cRaw: cLen, sRaw: sLen, tol: 2 },
+    { label: 'قد آستین', c: parseNum(cSleeve), s: parseNum(sSleeve), cRaw: cSleeve, sRaw: sSleeve, tol: 1.5 },
+    { label: 'پهنای شانه', c: parseNum(cShoulder), s: parseNum(sShoulder), cRaw: cShoulder, sRaw: sShoulder, tol: 1 },
   ];
-  const hasAnyComp = compParts.some((p) => Number.isFinite(p.c) && Number.isFinite(p.s));
+  const compInvalid = compParts.some(
+    (p) =>
+      (p.cRaw.trim() !== '' && (!Number.isFinite(p.c) || p.c <= 0)) ||
+      (p.sRaw.trim() !== '' && (!Number.isFinite(p.s) || p.s <= 0))
+  );
+  const hasAnyComp =
+    !compInvalid &&
+    compParts.some((p) => Number.isFinite(p.c) && p.c > 0 && Number.isFinite(p.s) && p.s > 0);
 
   // Pants
+  const pwCheck = validateNumInput(pWaist, { label: 'دور کمر', allowEmpty: true, min: 45, max: 165 });
+  const phCheck = validateNumInput(pHip, { label: 'دور باسن', allowEmpty: true, min: 60, max: 185 });
+  const piCheck = validateNumInput(pInseam, { label: 'قد داخل پا', allowEmpty: true, min: 40, max: 120 });
+  const pErr =
+    (pWaist.trim() !== '' && !pwCheck.ok && pwCheck.message) ||
+    (pHip.trim() !== '' && !phCheck.ok && phCheck.message) ||
+    (pInseam.trim() !== '' && !piCheck.ok && piCheck.message) ||
+    '';
+
   const pwN = parseNum(pWaist);
   const phN = parseNum(pHip);
   const piN = parseNum(pInseam);
   const pRows: PantsRow[] = settings.pantsTbl[pGender] || [];
   let pResult: { row: PantsRow; byHip: boolean; note: string } | null = null;
 
-  if (Number.isFinite(pwN) && pwN > 0 && pRows.length > 0) {
+  if (!pErr && Number.isFinite(pwN) && pwN > 0 && pRows.length > 0) {
     let wIdx = pRows.findIndex((r) => pwN <= r.waistMax);
     if (wIdx === -1) wIdx = pRows.length - 1;
     let hIdx = wIdx;
@@ -259,7 +284,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
           </label>
 
           <OutputBox>
-            {!jResult ? (
+            {jErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold text-center">{jErr}</p>
+            ) : !jResult ? (
               <p className="text-center text-xs sm:text-sm text-[#856E58] dark:text-[#B9A48E] py-1">
                 دور سینه را به سانتی‌متر وارد کنید.
               </p>
@@ -370,7 +397,11 @@ export const GarmentTools: React.FC<CommonProps> = ({
           ))}
 
           <OutputBox>
-            {!hasAnyComp ? (
+            {compInvalid ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">
+                اندازه‌های واردشده باید عدد بزرگ‌تر از صفر باشند.
+              </p>
+            ) : !hasAnyComp ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 حداقل یک اندازه را در هر دو ستون وارد کنید.
               </p>
@@ -494,7 +525,9 @@ export const GarmentTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!pResult ? (
+            {pErr ? (
+              <p className="text-red-600 dark:text-red-400 text-xs font-semibold">{pErr}</p>
+            ) : !pResult ? (
               <p className="text-[#856E58] dark:text-[#B9A48E] text-xs">
                 دور کمر و دور باسن را وارد کنید.
               </p>

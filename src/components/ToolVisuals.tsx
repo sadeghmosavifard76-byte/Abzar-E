@@ -91,18 +91,21 @@ export const ToolSvgIcon: React.FC<{ id: string; className?: string }> = ({
   id,
   className = 'w-8 h-8',
 }) => {
+  const uid = React.useId().replace(/:/g, '');
+  const coinGradId = `goldCoin-${uid}`;
+
   switch (id) {
     case 'disc':
     case 'breakeven':
       return (
         <svg viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
-          <circle cx="20" cy="20" r="15" fill="url(#goldCoin)" stroke="#9B631A" strokeWidth="1.5" />
+          <circle cx="20" cy="20" r="15" fill={`url(#${coinGradId})`} stroke="#9B631A" strokeWidth="1.5" />
           <circle cx="20" cy="20" r="11.5" stroke="#FFF1C9" strokeOpacity="0.6" strokeWidth="1" />
           <path d="M14.5 25.5L25.5 14.5" stroke="#4D2B0D" strokeWidth="2.4" strokeLinecap="round" />
           <circle cx="15.5" cy="15.5" r="2.2" fill="#4D2B0D" />
           <circle cx="24.5" cy="24.5" r="2.2" fill="#4D2B0D" />
           <defs>
-            <linearGradient id="goldCoin" x1="8" y1="6" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+            <linearGradient id={coinGradId} x1="8" y1="6" x2="32" y2="34" gradientUnits="userSpaceOnUse">
               <stop stopColor="#F5CE7E" />
               <stop offset="1" stopColor="#BA7722" />
             </linearGradient>
@@ -200,6 +203,30 @@ export const ToolSvgIcon: React.FC<{ id: string; className?: string }> = ({
         <svg viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
           <path d="M8 14L20 8L32 14V26L20 32L8 26V14Z" fill="#5D371E" stroke="#DDA148" strokeWidth="1.4" />
           <path d="M8 14L20 20L32 14M20 20V32" stroke="#F1C472" strokeWidth="1.4" />
+        </svg>
+      );
+
+    case 'messages':
+    case 'fitchat':
+      return (
+        <svg viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
+          <path
+            d="M8 11C8 9.3 9.3 8 11 8H29C30.7 8 32 9.3 32 11V24C32 25.7 30.7 27 29 27H17L10 32V27H11C9.3 27 8 25.7 8 24V11Z"
+            fill="#4B2B17"
+            stroke="#E0A54D"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path d="M13 15H27M13 20H22" stroke="#F6D286" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'barcode':
+      return (
+        <svg viewBox="0 0 40 40" className={className} fill="none" aria-hidden="true">
+          <path d="M8 13V9H13M27 9H32V13M32 27V31H27M13 31H8V27" stroke="#C6832C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M12 14V26M16 14V26M19 14V26M23 14V26M27 14V26" stroke="#3D220E" strokeWidth="2" strokeLinecap="round" />
+          <path d="M10 20H30" stroke="#D99F45" strokeWidth="1.5" />
         </svg>
       );
 

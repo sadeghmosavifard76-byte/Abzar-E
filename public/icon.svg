@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="امپراطور چرم">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="22%" r="85%">
+      <stop offset="0%" stop-color="#3E2619" />
+      <stop offset="55%" stop-color="#22150D" />
+      <stop offset="100%" stop-color="#140C08" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7D58A" />
+      <stop offset="55%" stop-color="#DC9F44" />
+      <stop offset="100%" stop-color="#B97622" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect
+    x="36"
+    y="36"
+    width="440"
+    height="440"
+    rx="84"
+    fill="none"
+    stroke="#E2B260"
+    stroke-opacity="0.55"
+    stroke-width="6"
+    stroke-dasharray="16 14"
+  />
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#gold)" stroke-width="8" stroke-opacity="0.85" />
+  <path
+    d="M150 308 L138 192 L206 244 L256 164 L306 244 L374 192 L362 308 Z"
+    fill="url(#gold)"
+    stroke="#6C3E11"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+  <rect x="150" y="320" width="212" height="28" rx="10" fill="url(#gold)" stroke="#6C3E11" stroke-width="4" />
+  <circle cx="138" cy="182" r="15" fill="url(#gold)" />
+  <circle cx="256" cy="152" r="18" fill="url(#gold)" />
+  <circle cx="374" cy="182" r="15" fill="url(#gold)" />
+</svg>

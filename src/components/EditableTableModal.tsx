@@ -46,11 +46,13 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
   onClose,
 }) => {
   const [subTab, setSubTab] = useState<string>('0');
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
   if (!tableKey) return null;
 
   const resetTable = () => {
     onUpdate({ [tableKey]: structuredClone(DEFAULT_SETTINGS[tableKey]) } as Partial<SettingsState>);
+    setConfirmReset(false);
   };
 
   return (
@@ -59,25 +61,50 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#1C1917] w-full sm:max-w-3xl max-h-[88vh] rounded-t-2xl sm:rounded-2xl border border-[#E7E2DA] dark:border-[#2E2925] text-[#1C1917] dark:text-[#F5F2EC] flex flex-col overflow-hidden"
+        className="bg-[#FAF5ED] dark:bg-[#1E130D] w-full sm:max-w-3xl max-h-[88vh] rounded-t-3xl sm:rounded-3xl border border-[#E3D3BE] dark:border-[#493223] text-[#22150D] dark:text-[#FAF2E6] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#E7E2DA] dark:border-[#2E2925] bg-[#FAF8F5] dark:bg-[#141210]">
-          <h3 className="text-base font-semibold text-[#1C1917] dark:text-[#F5F2EC]">{TITLES[tableKey]}</h3>
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#E6D8C5] dark:border-[#3E2A1D] leather-surface text-[#FAF1E4]">
+          <h3 className="text-base font-bold text-[#F9D896]">{TITLES[tableKey]}</h3>
           <div className="flex items-center gap-2">
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="min-h-[38px] px-3 text-xs font-medium text-[#EAB967] hover:bg-[#3A2519] rounded-lg inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>بازنشانی پیش‌فرض</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 px-2.5 py-1 rounded-lg">
+                <span className="text-[11px] font-semibold text-red-700 dark:text-red-300">
+                  بازنشانی شود؟
+                </span>
+                <button
+                  type="button"
+                  onClick={resetTable}
+                  className="px-2 py-1 text-[11px] font-bold bg-red-600 text-white rounded-md"
+                >
+                  بله
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-2 py-1 text-[11px] font-medium bg-white dark:bg-[#26221F] text-[#57534E] dark:text-[#C4BDB5] rounded-md border border-[#E7E2DA] dark:border-[#3A332E]"
+                >
+                  خیر
+                </button>
+              </div>
+            )}
             <button
               type="button"
-              onClick={resetTable}
-              className="min-h-[38px] px-3 text-xs font-medium text-[#7C3F1D] dark:text-[#E59866] hover:bg-[#F3EDE4] dark:hover:bg-[#26221F] rounded-lg inline-flex items-center gap-1"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>بازنشانی پیش‌فرض</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
+              onClick={() => {
+                setConfirmReset(false);
+                onClose();
+              }}
               aria-label="بستن"
-              className="min-h-[40px] min-w-[40px] rounded-lg hover:bg-[#EFE9DF] dark:hover:bg-[#26221F] flex items-center justify-center text-[#57534E] dark:text-[#A8A29E]"
+              className="min-h-[40px] min-w-[40px] rounded-lg hover:bg-[#3A2519] flex items-center justify-center text-[#EAB967]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -87,7 +114,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
         <div className="p-4 overflow-y-auto flex-1 space-y-4">
           {tableKey === 'bnpl' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                 نام پلتفرم و درصد کارمزد واقعی قرارداد خود را وارد کنید (هیچ عدد ثابتی در کد قفل نشده است).
               </p>
               {settings.bnpl.map((row, idx) => (
@@ -100,7 +127,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ bnpl: next });
                     }}
                     placeholder="نام پلتفرم"
-                    className="col-span-6 min-h-[42px] px-3 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] text-base"
+                    className="col-span-6 min-h-[42px] px-3 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] text-base"
                   />
                   <input
                     value={row.fee}
@@ -110,7 +137,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ bnpl: next });
                     }}
                     placeholder="کارمزد ٪"
-                    className="col-span-4 min-h-[42px] px-3 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] text-base tabular-nums"
+                    className="col-span-4 min-h-[42px] px-3 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] text-base tabular-nums"
                   />
                   <button
                     type="button"
@@ -128,7 +155,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                     bnpl: [...settings.bnpl, { id: String(Date.now()), name: 'پلتفرم جدید', fee: '' }],
                   })
                 }
-                className="min-h-[40px] px-3 text-xs font-medium bg-[#FAF8F5] border border-[#E7E2DA] rounded-lg inline-flex items-center gap-1.5 text-[#5C2D12]"
+                className="min-h-[40px] px-3 text-xs font-medium bg-[#F3E9DB] dark:bg-[#2C1C12] border border-[#DECBAE] dark:border-[#493223] rounded-xl inline-flex items-center gap-1.5 text-[#5B3A23] dark:text-[#F9D896]"
               >
                 <Plus className="w-4 h-4" />
                 <span>افزودن پلتفرم</span>
@@ -138,7 +165,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'shipTbl' && (
             <div className="space-y-3">
-              <div className="flex gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E7E2DA]">
+              <div className="flex gap-1 bg-[#F0E5D5] dark:bg-[#140C07] p-1 rounded-xl border border-[#E0CEB6] dark:border-[#442E20]">
                 {[
                   { k: '0', id: 'post', label: 'پست پیشتاز' },
                   { k: '1', id: 'tipax', label: 'تیپاکس' },
@@ -149,7 +176,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                     type="button"
                     onClick={() => setSubTab(t.k)}
                     className={`flex-1 min-h-[38px] text-xs font-medium rounded-md transition-colors ${
-                      subTab === t.k ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                      subTab === t.k ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                     }`}
                   >
                     {t.label}
@@ -162,7 +189,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                 const tiers = settings.shipTbl[service];
                 return (
                   <div className="space-y-2.5">
-                    <p className="text-xs text-[#78716C]">
+                    <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                       برای هر بازه‌ی وزنی (تا سقف وزن به کیلوگرم)، هزینه به تومان را وارد کنید.
                     </p>
                     {tiers.length === 0 && (
@@ -173,7 +200,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                     {tiers.map((row, idx) => (
                       <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                         <div className="col-span-5">
-                          <label className="text-[11px] text-[#78716C]">تا وزن (kg)</label>
+                          <label className="text-[11px] text-[#7D6652] dark:text-[#B9A48E]">تا وزن (kg)</label>
                           <input
                             type="number"
                             step="0.5"
@@ -183,11 +210,11 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                               next[idx] = { ...row, maxKg: Number(e.target.value) || 0 };
                               onUpdate({ shipTbl: { ...settings.shipTbl, [service]: next } });
                             }}
-                            className="w-full min-h-[40px] px-2.5 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                            className="w-full min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] tabular-nums"
                           />
                         </div>
                         <div className="col-span-5">
-                          <label className="text-[11px] text-[#78716C]">تعرفه (تومان)</label>
+                          <label className="text-[11px] text-[#7D6652] dark:text-[#B9A48E]">تعرفه (تومان)</label>
                           <input
                             type="number"
                             value={row.price}
@@ -196,7 +223,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                               next[idx] = { ...row, price: Number(e.target.value) || 0 };
                               onUpdate({ shipTbl: { ...settings.shipTbl, [service]: next } });
                             }}
-                            className="w-full min-h-[40px] px-2.5 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                            className="w-full min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] tabular-nums"
                           />
                         </div>
                         <button
@@ -222,7 +249,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                           },
                         });
                       }}
-                      className="min-h-[40px] px-3 text-xs font-medium bg-[#FAF8F5] border border-[#E7E2DA] rounded-lg inline-flex items-center gap-1.5 text-[#5C2D12]"
+                      className="min-h-[40px] px-3 text-xs font-medium bg-[#F3E9DB] dark:bg-[#2C1C12] border border-[#DECBAE] dark:border-[#493223] rounded-xl inline-flex items-center gap-1.5 text-[#5B3A23] dark:text-[#F9D896]"
                     >
                       <Plus className="w-4 h-4" />
                       <span>افزودن ردیف تعرفه</span>
@@ -235,12 +262,12 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'jacketTbl' && (
             <div className="space-y-3">
-              <div className="flex gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E7E2DA]">
+              <div className="flex gap-1 bg-[#F0E5D5] dark:bg-[#140C07] p-1 rounded-xl border border-[#E0CEB6] dark:border-[#442E20]">
                 <button
                   type="button"
                   onClick={() => setSubTab('0')}
                   className={`flex-1 min-h-[38px] text-xs font-medium rounded-md ${
-                    subTab !== '1' ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                    subTab !== '1' ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                   }`}
                 >
                   جدول مردانه
@@ -249,7 +276,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                   type="button"
                   onClick={() => setSubTab('1')}
                   className={`flex-1 min-h-[38px] text-xs font-medium rounded-md ${
-                    subTab === '1' ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                    subTab === '1' ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                   }`}
                 >
                   جدول زنانه
@@ -271,7 +298,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ jacketTbl: { ...settings.jacketTbl, [g]: next } });
                           }}
                           placeholder="EU"
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           value={r.letter}
@@ -281,7 +308,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ jacketTbl: { ...settings.jacketTbl, [g]: next } });
                           }}
                           placeholder="حرفی"
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -292,7 +319,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ jacketTbl: { ...settings.jacketTbl, [g]: next } });
                           }}
                           placeholder="سینه از"
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -303,7 +330,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ jacketTbl: { ...settings.jacketTbl, [g]: next } });
                           }}
                           placeholder="سینه تا"
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <button
                           type="button"
@@ -325,7 +352,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'shoeTbl' && (
             <div className="space-y-3">
-              <div className="flex gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E7E2DA]">
+              <div className="flex gap-1 bg-[#F0E5D5] dark:bg-[#140C07] p-1 rounded-xl border border-[#E0CEB6] dark:border-[#442E20]">
                 {[
                   { k: '0', label: 'زنانه' },
                   { k: '1', label: 'مردانه' },
@@ -336,7 +363,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                     type="button"
                     onClick={() => setSubTab(t.k)}
                     className={`flex-1 min-h-[38px] text-xs font-medium rounded-md ${
-                      subTab === t.k ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                      subTab === t.k ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                     }`}
                   >
                     {t.label}
@@ -349,7 +376,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                 const rows = settings.shoeTbl[g];
                 return (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-12 gap-1.5 text-[11px] text-[#78716C] px-1">
+                    <div className="grid grid-cols-12 gap-1.5 text-[11px] text-[#7D6652] dark:text-[#B9A48E] px-1">
                       <span className="col-span-2">EU</span>
                       <span className="col-span-2">UK</span>
                       <span className="col-span-3">US</span>
@@ -366,7 +393,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             next[idx] = { ...r, eu: Number(e.target.value) || 0 };
                             onUpdate({ shoeTbl: { ...settings.shoeTbl, [g]: next } });
                           }}
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -377,7 +404,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             next[idx] = { ...r, uk: Number(e.target.value) || 0 };
                             onUpdate({ shoeTbl: { ...settings.shoeTbl, [g]: next } });
                           }}
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -388,7 +415,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             next[idx] = { ...r, us: Number(e.target.value) || 0 };
                             onUpdate({ shoeTbl: { ...settings.shoeTbl, [g]: next } });
                           }}
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -399,7 +426,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             next[idx] = { ...r, cm: Number(e.target.value) || 0 };
                             onUpdate({ shoeTbl: { ...settings.shoeTbl, [g]: next } });
                           }}
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <button
                           type="button"
@@ -424,7 +451,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                           },
                         });
                       }}
-                      className="min-h-[40px] px-3 text-xs font-medium bg-[#FAF8F5] border border-[#E7E2DA] rounded-lg inline-flex items-center gap-1.5 text-[#5C2D12]"
+                      className="min-h-[40px] px-3 text-xs font-medium bg-[#F3E9DB] dark:bg-[#2C1C12] border border-[#DECBAE] dark:border-[#493223] rounded-xl inline-flex items-center gap-1.5 text-[#5B3A23] dark:text-[#F9D896]"
                     >
                       <Plus className="w-4 h-4" />
                       <span>افزودن ردیف</span>
@@ -437,7 +464,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'beltTbl' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-12 gap-1.5 text-[11px] text-[#78716C] px-1">
+              <div className="grid grid-cols-12 gap-1.5 text-[11px] text-[#7D6652] dark:text-[#B9A48E] px-1">
                 <span className="col-span-3">کمر از (cm)</span>
                 <span className="col-span-3">کمر تا (cm)</span>
                 <span className="col-span-3">سایز شلوار</span>
@@ -453,7 +480,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, waistMin: Number(e.target.value) || 0 };
                       onUpdate({ beltTbl: next });
                     }}
-                    className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -463,7 +490,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, waistMax: Number(e.target.value) || 0 };
                       onUpdate({ beltTbl: next });
                     }}
-                    className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     value={r.pantSize}
@@ -472,7 +499,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, pantSize: e.target.value };
                       onUpdate({ beltTbl: next });
                     }}
-                    className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -482,7 +509,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, beltSize: Number(e.target.value) || 0 };
                       onUpdate({ beltTbl: next });
                     }}
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <button
                     type="button"
@@ -508,7 +535,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="S..XXL"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     value={r.numSize}
@@ -518,7 +545,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="عددی"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -530,7 +557,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="کف از"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -542,7 +569,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="کف تا"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -554,7 +581,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="انگشت از"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -566,7 +593,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ gloveTbl: next });
                     }}
                     placeholder="انگشت تا"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                 </div>
               ))}
@@ -584,7 +611,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, name: e.target.value };
                       onUpdate({ bagDev: next });
                     }}
-                    className="col-span-5 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-5 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -596,7 +623,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ bagDev: next });
                     }}
                     placeholder="طول"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -608,7 +635,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ bagDev: next });
                     }}
                     placeholder="عرض"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -620,7 +647,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ bagDev: next });
                     }}
                     placeholder="ضخامت"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <button
                     type="button"
@@ -636,12 +663,12 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'pantsTbl' && (
             <div className="space-y-3">
-              <div className="flex gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E7E2DA]">
+              <div className="flex gap-1 bg-[#F0E5D5] dark:bg-[#140C07] p-1 rounded-xl border border-[#E0CEB6] dark:border-[#442E20]">
                 <button
                   type="button"
                   onClick={() => setSubTab('0')}
                   className={`flex-1 min-h-[38px] text-xs font-medium rounded-md ${
-                    subTab !== '1' ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                    subTab !== '1' ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                   }`}
                 >
                   مردانه
@@ -650,7 +677,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                   type="button"
                   onClick={() => setSubTab('1')}
                   className={`flex-1 min-h-[38px] text-xs font-medium rounded-md ${
-                    subTab === '1' ? 'bg-white text-[#1C1917] shadow-xs' : 'text-[#78716C]'
+                    subTab === '1' ? 'gold-cta font-bold' : 'text-[#6A523F] dark:text-[#C6B19A]'
                   }`}
                 >
                   زنانه
@@ -672,7 +699,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ pantsTbl: { ...settings.pantsTbl, [g]: next } });
                           }}
                           placeholder="EU"
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -683,7 +710,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ pantsTbl: { ...settings.pantsTbl, [g]: next } });
                           }}
                           placeholder="اینچ"
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -694,7 +721,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ pantsTbl: { ...settings.pantsTbl, [g]: next } });
                           }}
                           placeholder="کمر تا"
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -705,7 +732,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ pantsTbl: { ...settings.pantsTbl, [g]: next } });
                           }}
                           placeholder="باسن تا"
-                          className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                         <input
                           type="number"
@@ -716,7 +743,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                             onUpdate({ pantsTbl: { ...settings.pantsTbl, [g]: next } });
                           }}
                           placeholder="فاق"
-                          className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                          className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                         />
                       </div>
                     ))}
@@ -737,7 +764,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, name: e.target.value };
                       onUpdate({ weightTbl: next });
                     }}
-                    className="col-span-7 min-h-[40px] px-2.5 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-7 min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -748,7 +775,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ weightTbl: next });
                     }}
                     placeholder="گرم"
-                    className="col-span-4 min-h-[40px] px-2.5 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] tabular-nums"
+                    className="col-span-4 min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] tabular-nums"
                   />
                   <button
                     type="button"
@@ -771,7 +798,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                     ],
                   })
                 }
-                className="min-h-[40px] px-3 text-xs font-medium bg-[#FAF8F5] border border-[#E7E2DA] rounded-lg inline-flex items-center gap-1.5 text-[#5C2D12]"
+                className="min-h-[40px] px-3 text-xs font-medium bg-[#F3E9DB] dark:bg-[#2C1C12] border border-[#DECBAE] dark:border-[#493223] rounded-xl inline-flex items-center gap-1.5 text-[#5B3A23] dark:text-[#F9D896]"
               >
                 <Plus className="w-4 h-4" />
                 <span>افزودن محصول</span>
@@ -781,7 +808,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'leatherCons' && (
             <div className="space-y-2">
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                 مقادیر فعلی نمونه هستند؛ بر اساس الگوی کارگاه خودتان اصلاح کنید.
               </p>
               {settings.leatherCons.map((r, idx) => (
@@ -793,7 +820,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, name: e.target.value };
                       onUpdate({ leatherCons: next });
                     }}
-                    className="col-span-6 min-h-[40px] px-2.5 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-6 min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -805,7 +832,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ leatherCons: next });
                     }}
                     placeholder="فوت مربع"
-                    className="col-span-2 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-2 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <input
                     type="number"
@@ -817,7 +844,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       onUpdate({ leatherCons: next });
                     }}
                     placeholder="متر مربع"
-                    className="col-span-3 min-h-[40px] px-2 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC]"
+                    className="col-span-3 min-h-[40px] px-2 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6]"
                   />
                   <button
                     type="button"
@@ -835,7 +862,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
 
           {tableKey === 'holidays' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                 هر خط یک تاریخ شمسی با فرمت <span className="font-mono">1405/01/01</span> بنویسید (جمعه‌ها خودکار تعطیل حساب می‌شوند).
               </p>
               <textarea
@@ -850,9 +877,9 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       .filter(Boolean),
                   })
                 }
-                className="w-full p-3 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] font-mono text-base"
+                className="w-full p-3 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] font-mono text-base"
               />
-              <p className="text-xs text-[#78716C]">
+              <p className="text-xs text-[#7D6652] dark:text-[#B9A48E]">
                 تعداد روزهای ثبت‌شده: {toFaDigits(settings.holidays.length)} روز
               </p>
             </div>
@@ -861,7 +888,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
           {tableKey === 'leatherInfo' && (
             <div className="space-y-3">
               {settings.leatherInfo.map((r, idx) => (
-                <div key={r.id} className="p-3 border border-[#E7E2DA] dark:border-[#3A332E] rounded-lg bg-[#FAF8F5] dark:bg-[#141210] text-[#1C1917] dark:text-[#F5F2EC] space-y-2">
+                <div key={r.id} className="p-3 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#140C08] text-[#22150D] dark:text-[#FAF2E6] space-y-2">
                   <input
                     value={r.name}
                     onChange={(e) => {
@@ -869,7 +896,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                       next[idx] = { ...r, name: e.target.value };
                       onUpdate({ leatherInfo: next });
                     }}
-                    className="w-full min-h-[40px] px-2.5 border border-[#E7E2DA] rounded-lg bg-white font-semibold"
+                    className="w-full min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#1E130D] text-[#22150D] dark:text-[#FAF2E6] font-semibold"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
@@ -880,7 +907,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                         onUpdate({ leatherInfo: next });
                       }}
                       placeholder="نرمی"
-                      className="min-h-[40px] px-2.5 border border-[#E7E2DA] rounded-lg bg-white"
+                      className="min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#1E130D] text-[#22150D] dark:text-[#FAF2E6]"
                     />
                     <input
                       value={r.durability}
@@ -890,7 +917,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                         onUpdate({ leatherInfo: next });
                       }}
                       placeholder="دوام"
-                      className="min-h-[40px] px-2.5 border border-[#E7E2DA] rounded-lg bg-white"
+                      className="min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#1E130D] text-[#22150D] dark:text-[#FAF2E6]"
                     />
                     <input
                       value={r.stretch}
@@ -900,7 +927,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                         onUpdate({ leatherInfo: next });
                       }}
                       placeholder="باز شدن"
-                      className="min-h-[40px] px-2.5 border border-[#E7E2DA] rounded-lg bg-white"
+                      className="min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#1E130D] text-[#22150D] dark:text-[#FAF2E6]"
                     />
                     <input
                       value={r.care}
@@ -910,7 +937,7 @@ export const EditableTableModal: React.FC<EditableTableModalProps> = ({
                         onUpdate({ leatherInfo: next });
                       }}
                       placeholder="مراقبت"
-                      className="min-h-[40px] px-2.5 border border-[#E7E2DA] rounded-lg bg-white"
+                      className="min-h-[40px] px-2.5 border border-[#E0CEB6] dark:border-[#493223] rounded-xl bg-[#FFFDF9] dark:bg-[#1E130D] text-[#22150D] dark:text-[#FAF2E6]"
                     />
                   </div>
                 </div>

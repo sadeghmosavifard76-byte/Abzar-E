@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { SettingsState } from '../../data/defaults';
-import { fmt, fmtDecimal, numToWords, parseNum, toFaDigits } from '../../utils/persian';
+import {
+  fmt,
+  fmtDecimal,
+  formatLiveAmount,
+  numToWords,
+  parseNum,
+  roundPrecise,
+  toFaDigits,
+  validateNumInput,
+} from '../../utils/persian';
 import {
   CopyButton,
   FieldLabel,
@@ -36,9 +45,11 @@ export const PriceToolInner: React.FC<{
   const [buyStr, setBuyStr] = useState('');
   const [sellStr, setSellStr] = useState('');
 
+  const buyCheck = validateNumInput(buyStr, { label: 'قیمت خرید', allowEmpty: true });
+  const sellCheck = validateNumInput(sellStr, { label: 'قیمت فروش هدف', allowEmpty: true });
   const buy = parseNum(buyStr);
   const sellIn = parseNum(sellStr);
-  const ex = Number.isFinite(settings.ex) ? settings.ex : 0;
+  const ex = Number.isFinite(settings.ex) ? Math.max(0, settings.ex) : 0;
   const mg = Number.isFinite(settings.mg) ? settings.mg : 0;
   const rd = Number.isFinite(settings.rd) ? settings.rd : 0;
 
@@ -59,12 +70,14 @@ export const PriceToolInner: React.FC<{
       </p>
     );
   } else if (mode === 'normal') {
-    if (Number.isFinite(buy) && buy > 0) {
-      const totalCost = buy + ex;
+    if (buyStr.trim() !== '' && !buyCheck.ok) {
+      resultNode = <p className="text-red-300 font-semibold text-center text-xs">{buyCheck.message}</p>;
+    } else if (Number.isFinite(buy) && buy > 0) {
+      const totalCost = roundPrecise(buy + ex, 2);
       const raw = totalCost / (1 - mg / 100);
       const finalPrice = rd > 0 ? Math.ceil(raw / rd) * rd : Math.round(raw);
-      const profit = finalPrice - totalCost;
-      const realMargin = finalPrice > 0 ? (profit / finalPrice) * 100 : 0;
+      const profit = roundPrecise(finalPrice - totalCost, 2);
+      const realMargin = finalPrice > 0 ? roundPrecise((profit / finalPrice) * 100, 2) : 0;
       copyStr = `قیمت فروش: ${fmt(finalPrice)} تومان`;
       computedSellForTransfer = String(finalPrice);
 
@@ -98,9 +111,11 @@ export const PriceToolInner: React.FC<{
       );
     }
   } else {
-    if (Number.isFinite(sellIn) && sellIn > 0) {
-      const maxCost = sellIn * (1 - mg / 100) - ex;
-      const profit = sellIn * (mg / 100);
+    if (sellStr.trim() !== '' && !sellCheck.ok) {
+      resultNode = <p className="text-red-300 font-semibold text-center text-xs">{sellCheck.message}</p>;
+    } else if (Number.isFinite(sellIn) && sellIn > 0) {
+      const maxCost = roundPrecise(sellIn * (1 - mg / 100) - ex, 2);
+      const profit = roundPrecise(sellIn * (mg / 100), 2);
       copyStr = `حداکثر قیمت خرید مجاز: ${fmt(Math.max(0, Math.floor(maxCost)))} تومان`;
       resultNode = (
         <div className="space-y-2 text-center">
@@ -140,8 +155,9 @@ export const PriceToolInner: React.FC<{
               data-k="buy"
               unit="تومان"
               value={buyStr}
-              onChange={(e) => setBuyStr(e.target.value)}
+              onChange={(e) => setBuyStr(formatLiveAmount(e.target.value))}
               placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"
+              error={buyStr.trim() !== '' && !buyCheck.ok}
             />
           </div>
         ) : (
@@ -151,8 +167,9 @@ export const PriceToolInner: React.FC<{
               data-k="sell"
               unit="تومان"
               value={sellStr}
-              onChange={(e) => setSellStr(e.target.value)}
+              onChange={(e) => setSellStr(formatLiveAmount(e.target.value))}
               placeholder="مثلاً ۳٬۱۸۷٬۵۰۰"
+              error={sellStr.trim() !== '' && !sellCheck.ok}
             />
           </div>
         )}
@@ -161,7 +178,7 @@ export const PriceToolInner: React.FC<{
           <InputBox
             data-k="ex"
             unit="تومان"
-            value={ex ? String(ex) : ''}
+            value={ex ? fmt(ex) : ''}
             onChange={(e) => {
               const v = parseNum(e.target.value);
               onUpdate({ ex: Number.isFinite(v) ? v : 0 });
@@ -284,75 +301,172 @@ export const FinanceTools: React.FC<CommonProps> = ({
     .join('\n');
 
   // Disc
+  const discPriceCheck = validateNumInput(discPrice, { label: 'قیمت اصلی', allowEmpty: true });
+  const discPctCheck = validateNumInput(discPct, {
+    label: 'درصد تخفیف',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: 100,
+  });
+  const discCostCheck = validateNumInput(discCost, {
+    label: 'قیمت تمام‌شده',
+    allowEmpty: true,
+    allowZero: true,
+  });
   const dP = parseNum(discPrice);
   const dPct = parseNum(discPct);
   const dCost = parseNum(discCost);
-  const vat = Number.isFinite(settings.vat) ? settings.vat : 0;
-  const hasDisc = Number.isFinite(dP) && dP > 0;
+  const vat = Number.isFinite(settings.vat) ? Math.max(0, settings.vat) : 0;
+  const discErrorMsg =
+    (discPrice.trim() !== '' && !discPriceCheck.ok && discPriceCheck.message) ||
+    (discPct.trim() !== '' && !discPctCheck.ok && discPctCheck.message) ||
+    (discCost.trim() !== '' && !discCostCheck.ok && discCostCheck.message) ||
+    '';
+  const hasDisc = !discErrorMsg && Number.isFinite(dP) && dP > 0;
   const discRate = Number.isFinite(dPct) ? Math.min(100, Math.max(0, dPct)) : 0;
-  const afterDisc = hasDisc ? dP * (1 - discRate / 100) : NaN;
-  const discAmount = hasDisc ? dP - afterDisc : NaN;
-  const withVat = hasDisc ? afterDisc * (1 + vat / 100) : NaN;
-  const profitAfterDisc = hasDisc && Number.isFinite(dCost) ? afterDisc - dCost : NaN;
+  const afterDisc = hasDisc ? roundPrecise(dP * (1 - discRate / 100), 2) : NaN;
+  const discAmount = hasDisc ? roundPrecise(dP - afterDisc, 2) : NaN;
+  const withVat = hasDisc ? roundPrecise(afterDisc * (1 + vat / 100), 2) : NaN;
+  const profitAfterDisc =
+    hasDisc && discCost.trim() !== '' && Number.isFinite(dCost)
+      ? roundPrecise(afterDisc - dCost, 2)
+      : NaN;
 
   // Unit
+  const unitCheck = validateNumInput(unitVal, {
+    label: 'مبلغ',
+    allowEmpty: true,
+    allowZero: true,
+  });
   const uN = parseNum(unitVal);
-  const uRes = Number.isFinite(uN) ? (unitDir === 't2r' ? uN * 10 : uN / 10) : NaN;
+  const uErr = unitVal.trim() !== '' && !unitCheck.ok ? unitCheck.message : '';
+  const uRes =
+    !uErr && unitVal.trim() !== '' && Number.isFinite(uN)
+      ? unitDir === 't2r'
+        ? roundPrecise(uN * 10, 2)
+        : roundPrecise(uN / 10, 2)
+      : NaN;
 
   // BNPL
+  const bnplBuyCheck = validateNumInput(bnplBuy, { label: 'قیمت خرید', allowEmpty: true });
+  const bnplMgCheck = validateNumInput(bnplMg, {
+    label: 'سود هدف',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: 94.9,
+  });
   const bBuy = parseNum(bnplBuy);
   const bEx = bnplEx.trim() === '' ? settings.ex : parseNum(bnplEx);
   const bMg = bnplMg.trim() === '' ? settings.mg : parseNum(bnplMg);
+  const bnplErr =
+    (bnplBuy.trim() !== '' && !bnplBuyCheck.ok && bnplBuyCheck.message) ||
+    (bnplMg.trim() !== '' && !bnplMgCheck.ok && bnplMgCheck.message) ||
+    '';
   const bnplReady =
-    Number.isFinite(bBuy) && bBuy > 0 && Number.isFinite(bEx) && Number.isFinite(bMg);
+    !bnplErr && Number.isFinite(bBuy) && bBuy > 0 && Number.isFinite(bEx) && bEx >= 0 && Number.isFinite(bMg);
 
   // Breakeven
+  const bePriceCheck = validateNumInput(bePrice, { label: 'قیمت فروش فعلی', allowEmpty: true });
+  const beCostCheck = validateNumInput(beCost, {
+    label: 'قیمت تمام‌شده',
+    allowEmpty: true,
+    allowZero: true,
+  });
+  const beDiscCheck = validateNumInput(beDisc, {
+    label: 'تخفیف',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: 99.9,
+  });
   const pBe = parseNum(bePrice);
   const cBe = parseNum(beCost);
   const dBe = parseNum(beDisc);
+  const beErr =
+    (bePrice.trim() !== '' && !bePriceCheck.ok && bePriceCheck.message) ||
+    (beCost.trim() !== '' && !beCostCheck.ok && beCostCheck.message) ||
+    (beDisc.trim() !== '' && !beDiscCheck.ok && beDiscCheck.message) ||
+    '';
   const beReady =
-    Number.isFinite(pBe) && pBe > 0 && Number.isFinite(cBe) && cBe >= 0 && Number.isFinite(dBe);
-  const m0 = beReady ? pBe - cBe : NaN;
-  const m1 = beReady ? pBe * (1 - dBe / 100) - cBe : NaN;
-  const beRatio = beReady && m1 > 0 && m0 > 0 ? m0 / m1 : NaN;
+    !beErr &&
+    Number.isFinite(pBe) &&
+    pBe > 0 &&
+    Number.isFinite(cBe) &&
+    cBe >= 0 &&
+    Number.isFinite(dBe);
+  const m0 = beReady ? roundPrecise(pBe - cBe, 2) : NaN;
+  const m1 = beReady ? roundPrecise(pBe * (1 - dBe / 100) - cBe, 2) : NaN;
+  const beRatio = beReady && m1 > 0 && m0 > 0 ? roundPrecise(m0 / m1, 4) : NaN;
 
   // Order
   let ordSales = 0;
   let ordBuy = 0;
   let ordValidRows = 0;
+  let ordHasInvalid = false;
   orderItems.forEach((it) => {
-    const b = parseNum(it.buy);
+    const b = it.buy.trim() === '' ? 0 : parseNum(it.buy);
     const s = parseNum(it.sell);
     const q = parseNum(it.qty);
-    if (Number.isFinite(s) && Number.isFinite(q) && q > 0) {
+    if (
+      (it.buy.trim() !== '' && (!Number.isFinite(b) || b < 0)) ||
+      (it.sell.trim() !== '' && (!Number.isFinite(s) || s < 0)) ||
+      (it.qty.trim() !== '' && (!Number.isFinite(q) || q <= 0))
+    ) {
+      ordHasInvalid = true;
+    }
+    if (Number.isFinite(s) && s >= 0 && Number.isFinite(q) && q > 0) {
       ordValidRows++;
       ordSales += s * q;
-      ordBuy += (Number.isFinite(b) ? b : 0) * q;
+      ordBuy += (Number.isFinite(b) && b >= 0 ? b : 0) * q;
     }
   });
-  const oShip = parseNum(orderShip) || 0;
-  const oPack = parseNum(orderPack) || 0;
-  const oFeePct = parseNum(orderFee) || 0;
-  const oFeeAmt = ordSales * (oFeePct / 100);
-  const oTotalCost = ordBuy + oShip + oPack + oFeeAmt;
-  const oNetProfit = ordSales - oTotalCost;
-  const oMargin = ordSales > 0 ? (oNetProfit / ordSales) * 100 : 0;
+  const oShip = Math.max(0, parseNum(orderShip) || 0);
+  const oPack = Math.max(0, parseNum(orderPack) || 0);
+  const oFeePct = Math.max(0, parseNum(orderFee) || 0);
+  const oFeeAmt = roundPrecise(ordSales * (oFeePct / 100), 2);
+  const oTotalCost = roundPrecise(ordBuy + oShip + oPack + oFeeAmt, 2);
+  const oNetProfit = roundPrecise(ordSales - oTotalCost, 2);
+  const oMargin = ordSales > 0 ? roundPrecise((oNetProfit / ordSales) * 100, 2) : 0;
 
   // Deposit
+  const depTotalCheck = validateNumInput(depTotal, { label: 'مبلغ کل سفارش', allowEmpty: true });
+  const depValCheck = validateNumInput(depVal, {
+    label: depMode === 'pct' ? 'درصد بیعانه' : 'مبلغ بیعانه',
+    allowEmpty: true,
+    allowZero: true,
+    min: 0,
+    max: depMode === 'pct' ? 100 : undefined,
+  });
+  const depCountCheck = validateNumInput(depCount, {
+    label: 'تعداد قسط',
+    allowEmpty: true,
+    min: 1,
+    max: 120,
+  });
   const dpTotal = parseNum(depTotal);
   const dpVal = parseNum(depVal);
   const dpN = parseNum(depCount);
-  const dpReady = Number.isFinite(dpTotal) && dpTotal > 0;
+  const depErr =
+    (depTotal.trim() !== '' && !depTotalCheck.ok && depTotalCheck.message) ||
+    (depVal.trim() !== '' && !depValCheck.ok && depValCheck.message) ||
+    (depCount.trim() !== '' && !depCountCheck.ok && depCountCheck.message) ||
+    '';
+  const dpReady = !depErr && Number.isFinite(dpTotal) && dpTotal > 0;
   const dpAmount = dpReady
-    ? depMode === 'pct'
-      ? dpTotal * ((Number.isFinite(dpVal) ? dpVal : 0) / 100)
-      : Number.isFinite(dpVal)
-      ? dpVal
-      : 0
+    ? roundPrecise(
+        depMode === 'pct'
+          ? dpTotal * ((Number.isFinite(dpVal) ? dpVal : 0) / 100)
+          : Number.isFinite(dpVal)
+          ? Math.min(dpTotal, dpVal)
+          : 0,
+        2
+      )
     : NaN;
-  const dpRemain = dpReady ? Math.max(0, dpTotal - dpAmount) : NaN;
+  const dpRemain = dpReady ? roundPrecise(Math.max(0, dpTotal - dpAmount), 2) : NaN;
   const dpInstallment =
-    dpReady && Number.isFinite(dpN) && dpN > 0 ? dpRemain / dpN : NaN;
+    dpReady && Number.isFinite(dpN) && dpN > 0 ? roundPrecise(dpRemain / dpN, 2) : NaN;
   const dpCopy = dpReady
     ? `مبلغ کل سفارش: ${fmt(dpTotal)} تومان\nبیعانه: ${fmt(dpAmount)} تومان\nباقی‌مانده: ${fmt(
         dpRemain
@@ -364,17 +478,26 @@ export const FinanceTools: React.FC<CommonProps> = ({
     : '';
 
   // Words
+  const wordsCheck = validateNumInput(wordsVal, {
+    label: 'مبلغ عددی',
+    allowEmpty: true,
+    allowZero: true,
+    max: 999999999999999,
+  });
   const wNum = parseNum(wordsVal);
-  const wToman = Number.isFinite(wNum)
-    ? wordsUnit === 'toman'
-      ? Math.floor(wNum)
-      : Math.floor(wNum / 10)
-    : NaN;
-  const wRial = Number.isFinite(wNum)
-    ? wordsUnit === 'rial'
-      ? Math.floor(wNum)
-      : Math.floor(wNum * 10)
-    : NaN;
+  const wErr = wordsVal.trim() !== '' && !wordsCheck.ok ? wordsCheck.message : '';
+  const wToman =
+    !wErr && wordsVal.trim() !== '' && Number.isFinite(wNum)
+      ? wordsUnit === 'toman'
+        ? Math.floor(wNum)
+        : Math.floor(wNum / 10)
+      : NaN;
+  const wRial =
+    !wErr && wordsVal.trim() !== '' && Number.isFinite(wNum)
+      ? wordsUnit === 'rial'
+        ? Math.floor(wNum)
+        : Math.floor(wNum * 10)
+      : NaN;
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -480,7 +603,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="p"
                 unit="تومان"
                 value={discPrice}
-                onChange={(e) => setDiscPrice(e.target.value)}
+                onChange={(e) => setDiscPrice(formatLiveAmount(e.target.value))}
                 placeholder="مثلاً ۳٬۰۰۰٬۰۰۰"
               />
             </div>
@@ -513,13 +636,15 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="cost"
                 unit="تومان"
                 value={discCost}
-                onChange={(e) => setDiscCost(e.target.value)}
+                onChange={(e) => setDiscCost(formatLiveAmount(e.target.value))}
                 placeholder="برای محاسبه سود"
               />
             </div>
           </div>
           <OutputBox>
-            {!hasDisc ? (
+            {discErrorMsg ? (
+              <p className="text-red-300 text-xs font-semibold">{discErrorMsg}</p>
+            ) : !hasDisc ? (
               <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-2 text-sm">
@@ -586,17 +711,20 @@ export const FinanceTools: React.FC<CommonProps> = ({
               data-k="u"
               unit={unitDir === 't2r' ? 'تومان' : 'ریال'}
               value={unitVal}
-              onChange={(e) => setUnitVal(e.target.value)}
+              onChange={(e) => setUnitVal(formatLiveAmount(e.target.value))}
               placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"
+              error={Boolean(uErr)}
             />
           </div>
           <OutputBox>
-            {!Number.isFinite(uRes) ? (
+            {uErr ? (
+              <p className="text-red-300 text-xs font-semibold">{uErr}</p>
+            ) : !Number.isFinite(uRes) ? (
               <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-center">
                 <div className="text-xl font-extrabold text-[#F9D896]">
-                  {fmt(uRes)} {unitDir === 't2r' ? 'ریال' : 'تومان'}
+                  {fmtDecimal(uRes, 2)} {unitDir === 't2r' ? 'ریال' : 'تومان'}
                 </div>
                 <div className="text-xs text-[#E7D0AF]">
                   {numToWords(uRes)} {unitDir === 't2r' ? 'ریال' : 'تومان'}
@@ -639,7 +767,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="buy"
                 unit="تومان"
                 value={bnplBuy}
-                onChange={(e) => setBnplBuy(e.target.value)}
+                onChange={(e) => setBnplBuy(formatLiveAmount(e.target.value))}
                 placeholder="مثلاً ۳٬۰۰۰٬۰۰۰"
               />
             </div>
@@ -649,7 +777,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="ex"
                 unit="تومان"
                 value={bnplEx}
-                onChange={(e) => setBnplEx(e.target.value)}
+                onChange={(e) => setBnplEx(formatLiveAmount(e.target.value))}
                 placeholder={fmt(settings.ex)}
               />
             </div>
@@ -689,7 +817,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {!bnplReady ? (
+            {bnplErr ? (
+              <p className="text-red-300 text-xs font-semibold">{bnplErr}</p>
+            ) : !bnplReady ? (
               <p className="text-[#C7B095] text-xs">
                 قیمت خرید را وارد کنید تا قیمت هر پلتفرم محاسبه شود.
               </p>
@@ -789,7 +919,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="p"
                 unit="تومان"
                 value={bePrice}
-                onChange={(e) => setBePrice(e.target.value)}
+                onChange={(e) => setBePrice(formatLiveAmount(e.target.value))}
                 placeholder="۱٬۰۰۰٬۰۰۰"
               />
             </div>
@@ -799,7 +929,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="c"
                 unit="تومان"
                 value={beCost}
-                onChange={(e) => setBeCost(e.target.value)}
+                onChange={(e) => setBeCost(formatLiveAmount(e.target.value))}
                 placeholder="۶۰۰٬۰۰۰"
               />
             </div>
@@ -815,7 +945,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
             </div>
           </div>
           <OutputBox>
-            {!beReady ? (
+            {beErr ? (
+              <p className="text-red-300 text-xs font-semibold">{beErr}</p>
+            ) : !beReady ? (
               <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : m0 <= 0 ? (
               <p className="text-red-300 font-medium">حاشیه سود فعلی مثبت نیست.</p>
@@ -881,7 +1013,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                   value={it.buy}
                   onChange={(e) => {
                     const next = [...orderItems];
-                    next[idx] = { ...it, buy: e.target.value };
+                    next[idx] = { ...it, buy: formatLiveAmount(e.target.value) };
                     setOrderItems(next);
                   }}
                   placeholder="خرید"
@@ -891,7 +1023,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                   value={it.sell}
                   onChange={(e) => {
                     const next = [...orderItems];
-                    next[idx] = { ...it, sell: e.target.value };
+                    next[idx] = { ...it, sell: formatLiveAmount(e.target.value) };
                     setOrderItems(next);
                   }}
                   placeholder="فروش"
@@ -938,11 +1070,11 @@ export const FinanceTools: React.FC<CommonProps> = ({
           <div className="grid grid-cols-3 gap-2">
             <div>
               <FieldLabel>ارسال</FieldLabel>
-              <InputBox value={orderShip} onChange={(e) => setOrderShip(e.target.value)} placeholder="۰" />
+              <InputBox value={orderShip} onChange={(e) => setOrderShip(formatLiveAmount(e.target.value))} placeholder="۰" />
             </div>
             <div>
               <FieldLabel>بسته‌بندی</FieldLabel>
-              <InputBox value={orderPack} onChange={(e) => setOrderPack(e.target.value)} placeholder="۰" />
+              <InputBox value={orderPack} onChange={(e) => setOrderPack(formatLiveAmount(e.target.value))} placeholder="۰" />
             </div>
             <div>
               <FieldLabel>کارمزد (٪)</FieldLabel>
@@ -951,7 +1083,11 @@ export const FinanceTools: React.FC<CommonProps> = ({
           </div>
 
           <OutputBox>
-            {ordValidRows === 0 ? (
+            {ordHasInvalid ? (
+              <p className="text-red-300 text-xs font-semibold">
+                مقادیر قیمت و تعداد باید عدد مثبت و معتبر باشند.
+              </p>
+            ) : ordValidRows === 0 ? (
               <p className="text-[#C7B095] text-xs">حداقل یک قلم با قیمت فروش وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
@@ -1001,7 +1137,7 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="total"
                 unit="تومان"
                 value={depTotal}
-                onChange={(e) => setDepTotal(e.target.value)}
+                onChange={(e) => setDepTotal(formatLiveAmount(e.target.value))}
                 placeholder="مثلاً ۶٬۰۰۰٬۰۰۰"
               />
             </div>
@@ -1021,8 +1157,10 @@ export const FinanceTools: React.FC<CommonProps> = ({
                 data-k="dep"
                 unit={depMode === 'pct' ? '%' : 'تومان'}
                 value={depVal}
-                onChange={(e) => setDepVal(e.target.value)}
-                placeholder="۳۰"
+                onChange={(e) =>
+                  setDepVal(depMode === 'amt' ? formatLiveAmount(e.target.value) : e.target.value)
+                }
+                placeholder={depMode === 'pct' ? '۳۰' : '۱٬۵۰۰٬۰۰۰'}
               />
             </div>
             <div>
@@ -1036,7 +1174,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
             </div>
           </div>
           <OutputBox>
-            {!dpReady ? (
+            {depErr ? (
+              <p className="text-red-300 text-xs font-semibold">{depErr}</p>
+            ) : !dpReady ? (
               <p className="text-[#C7B095] text-xs">مبلغ کل را وارد کنید.</p>
             ) : (
               <div className="space-y-1.5 text-sm">
@@ -1080,8 +1220,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
               <InputBox
                 data-k="w"
                 value={wordsVal}
-                onChange={(e) => setWordsVal(e.target.value)}
+                onChange={(e) => setWordsVal(formatLiveAmount(e.target.value))}
                 placeholder="مثلاً ۲٬۵۰۰٬۰۰۰"
+                error={Boolean(wErr)}
               />
             </div>
             <div>
@@ -1096,7 +1237,9 @@ export const FinanceTools: React.FC<CommonProps> = ({
             </div>
           </div>
           <OutputBox>
-            {!Number.isFinite(wToman) ? (
+            {wErr ? (
+              <p className="text-red-300 text-xs font-semibold">{wErr}</p>
+            ) : !Number.isFinite(wToman) ? (
               <p className="text-[#C7B095] text-xs">عدد را وارد کنید.</p>
             ) : (
               <div className="space-y-2 text-sm">

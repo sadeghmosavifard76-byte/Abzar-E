@@ -140,7 +140,9 @@ export const NEW_SETTINGS_KEYS = [
   { key: 'S.leatherCons', desc: 'جدول مصرف چرم بر حسب فوت/متر مربع (نمونه قابل ویرایش)' },
   { key: 'S.holidays', desc: 'لیست تاریخ‌های تعطیل رسمی شمسی برای محاسبه تحویل' },
   { key: 'S.leatherInfo', desc: 'جدول راهنمای انواع چرم (نرمی، دوام، باز شدن، مراقبت)' },
-  { key: 'S.careList', desc: 'لیست یادآورهای مراقبت از چرم ذخیره‌شده برای مشتریان' },
+  { key: 'S.schemaVersion', desc: 'نسخه ساختار داده‌ها برای مهاجرت ایمن تنظیمات قبلی' },
+  { key: 'S.quickMsgs', desc: 'پیام‌های آماده و قابل ویرایش با دسته‌بندی و جای‌نگهدارها' },
+  { key: 'S.careList', desc: 'لیست یادآورهای زمانی مراقبت و نگهداری چرم' },
 ];
 
 export const OWNER_DEFAULTS_TO_REVIEW = [
