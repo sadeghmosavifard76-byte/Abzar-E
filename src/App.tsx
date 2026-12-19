@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Calculator,
@@ -39,22 +39,22 @@ import {
   todayJalali,
   toFaDigits,
 } from './utils/persian';
-import { FinanceTools, PriceToolInner } from './components/tools/FinanceTools';
+import { FinanceTools } from './components/tools/FinanceTools';
 import { SizingTools } from './components/tools/SizingTools';
 import { GarmentTools } from './components/tools/GarmentTools';
 import { OperationsTools } from './components/tools/OperationsTools';
 import { QuickMessagesTool } from './components/tools/QuickMessagesTool';
-import { BarcodeTool } from './components/tools/BarcodeTool';
 import { EditableTableKey, EditableTableModal } from './components/EditableTableModal';
 import { SingleFileExportModal } from './components/SingleFileExportModal';
 import { QuickMessagesModal } from './components/QuickMessagesModal';
-import { ToolSkinProvider } from './components/ToolCard';
 import { LEATHER_ASSETS, ToolTileVisual } from './components/ToolVisuals';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { Emblem3D, Tilt3D } from './components/Motion3D';
 import { ThemeStudioControls, ThemeStudioModal } from './components/ThemeStudioModal';
 import { getPaletteMeta } from './data/themes';
+import { FloatingCalculator } from './components/FloatingCalculator';
+import { BarcodeParcelCenter } from './components/BarcodeParcelCenter';
 
 type ShortcutKey = 'all' | 'fav' | 'care' | 'sizing' | 'finance';
 type BottomTab = 'tools' | 'messages' | 'dispatch' | 'workspace';
@@ -89,13 +89,15 @@ export default function App() {
   const [selectedToolId, setSelectedToolId] = useState<string>('price');
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(false);
 
-  const [quickPriceOpen, setQuickPriceOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [editTable, setEditTable] = useState<EditableTableKey | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroImgErr, setHeroImgErr] = useState(false);
+  const [parcelCenterOpen, setParcelCenterOpen] = useState(false);
+  const pushedParcelHistoryRef = useRef(false);
   const isOnline = useOnlineStatus();
 
   const [transferDeposit, setTransferDeposit] = useState<{ value: string; nonce: number } | null>(
@@ -137,6 +139,43 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const state = e.state as { emperorView?: string } | null;
+      if (state?.emperorView === 'barcode-parcel') {
+        pushedParcelHistoryRef.current = true;
+        setParcelCenterOpen(true);
+      } else if (pushedParcelHistoryRef.current) {
+        pushedParcelHistoryRef.current = false;
+        setParcelCenterOpen(false);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const openParcelCenter = () => {
+    if (parcelCenterOpen) return;
+    try {
+      const cur = window.history.state as { emperorView?: string } | null;
+      if (cur?.emperorView !== 'barcode-parcel') {
+        window.history.pushState({ ...(cur || {}), emperorView: 'barcode-parcel' }, '');
+      }
+      pushedParcelHistoryRef.current = true;
+    } catch {
+      pushedParcelHistoryRef.current = false;
+    }
+    setParcelCenterOpen(true);
+  };
+
+  const closeParcelCenter = () => {
+    if (pushedParcelHistoryRef.current) {
+      window.history.back();
+    } else {
+      setParcelCenterOpen(false);
+    }
+  };
 
   const updateSettings = (patch: Partial<SettingsState>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -212,6 +251,10 @@ export default function App() {
   }, [selectedToolId, settings.role, settings.accessT]);
 
   const openTool = (id: string) => {
+    if (id === 'barcode') {
+      openParcelCenter();
+      return;
+    }
     setSelectedToolId(id);
     setBottomTab('tools');
     setMobileDetailOpen(true);
@@ -220,18 +263,12 @@ export default function App() {
 
   const handleSendToDeposit = (priceStr: string) => {
     setTransferDeposit({ value: priceStr, nonce: Date.now() });
-    setQuickPriceOpen(false);
     openTool('deposit');
   };
 
   const handleSendWeightToShip = (kgStr: string) => {
     setTransferShipWeight({ value: kgStr, nonce: Date.now() });
     openTool('ship');
-  };
-
-  const handleSendBarcodeToReceipt = (code: string) => {
-    setTransferTracking({ value: code, nonce: Date.now() });
-    openTool('pdf');
   };
 
   const renderToolById = (toolId: string, onBackHandler?: () => void) => {
@@ -253,12 +290,20 @@ export default function App() {
 
     if (toolId === 'barcode') {
       return (
-        <BarcodeTool
-          isFav={isFav}
-          onToggleFav={toggleFav}
-          onBack={onBackHandler}
-          onSendToReceipt={handleSendBarcodeToReceipt}
-        />
+        <div className="atelier-card rounded-3xl p-6 text-center space-y-3">
+          <QrCode className="w-8 h-8 mx-auto text-[var(--accent)]" />
+          <h3 className="text-base font-extrabold">بارکدخوان و مدیریت مرسولات پستی</h3>
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+            صفحه کامل خواندن PDF با موتور اختصاصی PDFX، رمزگشایی بارکدهای فونتی Code 128، گزارش‌گیری و صف پیامک آماده است.
+          </p>
+          <button
+            type="button"
+            onClick={openParcelCenter}
+            className="min-h-[42px] px-5 rounded-xl gold-cta text-xs font-bold"
+          >
+            باز کردن تمام‌صفحه ابزار
+          </button>
+        </div>
       );
     }
 
@@ -692,7 +737,13 @@ export default function App() {
           <button
             key={st.id}
             type="button"
-            onClick={() => setDispatchSubTab(st.id)}
+            onClick={() => {
+              if (st.id === 'barcode') {
+                openParcelCenter();
+              } else {
+                setDispatchSubTab(st.id);
+              }
+            }}
             className={`min-h-[38px] px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
               dispatchSubTab === st.id
                 ? 'gold-cta'
@@ -927,16 +978,17 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Quick Price Button */}
+      {/* Floating Independent Calculator Toggle Button */}
       <button
         type="button"
         data-floating-calc="1"
-        onClick={() => setQuickPriceOpen(true)}
-        aria-label="محاسبه سریع قیمت"
-        title="محاسبه سریع قیمت"
-        className="floating-calc-btn fixed bottom-16 left-3 sm:left-5 z-40 w-12 h-12 rounded-2xl gold-cta flex items-center justify-center transition-transform active:scale-95 border border-white/40"
+        onClick={() => setCalcOpen((v) => !v)}
+        aria-label={calcOpen ? 'بستن ماشین‌حساب' : 'ماشین‌حساب'}
+        aria-expanded={calcOpen}
+        title={calcOpen ? 'بستن ماشین‌حساب' : 'ماشین‌حساب'}
+        className="floating-calc-btn fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-3 sm:left-5 z-40 w-12 h-12 rounded-2xl gold-cta flex items-center justify-center transition-transform active:scale-95 border border-white/40"
       >
-        <Calculator className="w-5 h-5" />
+        {calcOpen ? <X className="w-5 h-5" /> : <Calculator className="w-5 h-5" />}
       </button>
 
       {/* Fixed Bottom Navigation Bar */}
@@ -975,41 +1027,11 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Quick Price Modal */}
-      {quickPriceOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setQuickPriceOpen(false)}
-        >
-          <div
-            className="leather-surface leather-stitch text-[#FAF2E6] w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#4D3423]">
-              <h3 className="text-base font-bold text-[#F9D896]">
-                🧮 قیمت‌گذاری سریع با سود از قیمت فروش
-              </h3>
-              <button
-                type="button"
-                onClick={() => setQuickPriceOpen(false)}
-                aria-label="بستن"
-                className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-[#3A2519] flex items-center justify-center text-[#EAB967]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 space-y-4">
-              <ToolSkinProvider skin="leather">
-                <PriceToolInner
-                  settings={settings}
-                  onUpdate={updateSettings}
-                  onSendToDeposit={handleSendToDeposit}
-                />
-              </ToolSkinProvider>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Standalone Floating Calculator (independent from PriceToolInner) */}
+      <FloatingCalculator
+        open={calcOpen}
+        onClose={() => setCalcOpen(false)}
+      />
 
       {/* Editable Tables Modal */}
       <EditableTableModal
@@ -1046,6 +1068,9 @@ export default function App() {
         settings={settings}
         onUpdate={updateSettings}
       />
+
+      {/* Full-Screen Integrated PDFX Barcode & Postal Parcel Manager */}
+      {parcelCenterOpen && <BarcodeParcelCenter onBack={closeParcelCenter} />}
     </div>
   );
 }
