@@ -5,7 +5,7 @@
 ## اجرا و ساخت محلی
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run dev      # اجرای محیط توسعه
 npm run lint     # بررسی TypeScript
 npm run build    # ساخت نسخه نهایی در پوشه dist/
