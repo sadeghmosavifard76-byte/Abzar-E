@@ -366,14 +366,14 @@ export default function App() {
               <Emblem3D
                 size={44}
                 onClick={() => setThemeOpen(true)}
-                title="امپراطور چرم · کلیک برای تغییر تم"
+                title="Emperor Tools · کلیک برای تغییر تم"
               />
               <div className="min-w-0">
-                <h1 className="text-lg font-extrabold text-[var(--leather-text)] leading-none">
-                  امپراطور چرم
+                <h1 className="text-lg font-extrabold text-[var(--leather-text)] leading-none tracking-wide">
+                  <span dir="ltr">Emperor Tools</span>
                 </h1>
                 <span className="text-[11px] text-[var(--leather-sub)] block mt-1 truncate">
-                  میز ابزارها · {toFaDigits(TOOLS_META.length)} ابزار کاربردی
+                  امپراطور چرم · {toFaDigits(TOOLS_META.length)} ابزار کاربردی
                 </span>
               </div>
             </div>
@@ -722,7 +722,7 @@ export default function App() {
               تم دلخواه خود را برای حس بهتر هنگام کار انتخاب کنید
             </p>
           </div>
-          <Emblem3D size={40} title="نشان زنده تم" />
+          <Emblem3D size={40} title="Emperor Tools" />
         </div>
         <ThemeStudioControls
           theme={settings.theme}

@@ -24,12 +24,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'امپراطور چرم — میز ابزارها',
-          short_name: 'امپراطور چرم',
+          name: 'Emperor Tools — امپراطور چرم',
+          short_name: 'Emperor Tools',
           description:
             'مجموعه ابزارهای آفلاین قیمت‌گذاری، سایز کفش و لباس چرم، ارسال، بارکدخوان، خواندن PDF و رسید پستی برای فروشگاه امپراطور چرم',
-          theme_color: '#22150D',
-          background_color: '#EFE5D8',
+          theme_color: '#0B0B0B',
+          background_color: '#0B0B0B',
           display: 'standalone',
           orientation: 'portrait',
           dir: 'rtl',

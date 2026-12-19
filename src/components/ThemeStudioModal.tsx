@@ -178,7 +178,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         {/* Live 3D Leather Preview Header */}
         <div className="leather-surface leather-stitch relative px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Emblem3D size={44} title="امپراطور چرم" />
+            <Emblem3D size={44} title="Emperor Tools" />
             <div className="min-w-0">
               <h3 className="text-base font-extrabold text-[var(--leather-text)]">
                 استودیوی تم و ظاهر

@@ -1,9 +1,7 @@
-name: Build & Package Web PWA
+name: Build Android APK & Web PWA
 
 on:
   push:
-    branches: [main, master]
-  pull_request:
     branches: [main, master]
   workflow_dispatch:
 
@@ -11,30 +9,127 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install dependencies
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Type check
         run: npm run lint
 
-      - name: Build production PWA
+      - name: Build production web app
         run: npm run build
 
-      - name: Upload built dist artifact
+      - name: Strip chat attachment assets from APK bundle
+        run: rm -rf dist/assets/aistudio
+
+      - name: Install Capacitor 7 (CI only)
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Generate Android project & sync web assets
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Add camera permission for barcode scanner
+        run: |
+          python3 - <<'PY'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+          perms = [
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+              '    <uses-feature android:name="android.hardware.camera" android:required="false" />',
+          ]
+          missing = [p for p in perms if p.strip() not in xml]
+          if missing and "</manifest>" in xml:
+              xml = xml.replace("</manifest>", "\n" + "\n".join(missing) + "\n</manifest>")
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(xml)
+          PY
+
+      - name: Apply Emperor Leather brand launcher icons
+        run: |
+          if [ -f public/pwa-512x512.png ]; then
+            python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow || true
+            python3 - <<'PY' || true
+          import os, re
+          from PIL import Image
+
+          src = Image.open("public/pwa-512x512.png").convert("RGBA")
+          res = "android/app/src/main/res"
+
+          for folder, sz in {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }.items():
+              d = os.path.join(res, folder)
+              os.makedirs(d, exist_ok=True)
+              im = src.resize((sz, sz), Image.LANCZOS)
+              im.save(os.path.join(d, "ic_launcher.png"))
+              im.save(os.path.join(d, "ic_launcher_round.png"))
+
+          for folder, sz in {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }.items():
+              d = os.path.join(res, folder)
+              os.makedirs(d, exist_ok=True)
+              canvas = Image.new("RGBA", (sz, sz), (11, 11, 11, 255))
+              inner = int(sz * 0.86)
+              im = src.resize((inner, inner), Image.LANCZOS)
+              off = (sz - inner) // 2
+              canvas.paste(im, (off, off), im)
+              canvas.save(os.path.join(d, "ic_launcher_foreground.png"))
+
+          bg_xml = os.path.join(res, "values", "ic_launcher_background.xml")
+          if os.path.exists(bg_xml):
+              with open(bg_xml, "r", encoding="utf-8") as f:
+                  txt = f.read()
+              txt = re.sub(r"#[0-9A-Fa-f]{6,8}", "#0B0B0B", txt)
+              with open(bg_xml, "w", encoding="utf-8") as f:
+                  f.write(txt)
+          PY
+          fi
+
+      - name: Compile Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare final APK file
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk emperor-leather-tools.apk
+
+      - name: Upload downloadable Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: emperor-leather-tools-dist
-          path: dist/
-          retention-days: 30
+          name: emperor-leather-tools-apk
+          path: emperor-leather-tools.apk
+          retention-days: 90
